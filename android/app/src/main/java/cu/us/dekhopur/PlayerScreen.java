@@ -203,7 +203,7 @@ final class PlayerScreen {
     private void loadEpisodes() {
         if (player == null) screenMessage.setText("Loading episodes…");
         String key = id(title);
-        app.fetch(() -> EpisodeCatalogue.load(app.api, key), catalogue -> {
+        EpisodeCatalogue.load(app, key, catalogue -> {
             episodes = catalogue;
             if (catalogue.seasons.isEmpty()) {
                 if (player == null && playingHistory && !Json.str(title, "video_url").isEmpty()) movie();

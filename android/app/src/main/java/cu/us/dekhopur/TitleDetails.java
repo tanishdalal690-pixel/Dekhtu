@@ -38,7 +38,7 @@ final class TitleDetails {
     private EpisodeCatalogue episodeCatalogue;
     private final Map<Integer, List<JSONObject>> loadedSeasons = new HashMap<>();
     private List<JSONObject> seasonEpisodes = Collections.emptyList();
-    private JSONObject selectedEpisode = new JSONObject();
+    private JSONObject selectedEpisode;
     private int displayedSeason;
     private int renderedEpisodes;
     private boolean loadingEpisodes;
@@ -54,14 +54,20 @@ final class TitleDetails {
     private JSONObject titleExtras;
 
     static void show(MainActivity app, JSONObject item, Runnable back) {
-        new TitleDetails(app, item, back).show();
+        show(app, item, new JSONObject(), back);
     }
 
-    private TitleDetails(MainActivity app, JSONObject item, Runnable back) {
+    static void show(MainActivity app, JSONObject item, JSONObject resume, Runnable back) {
+        new TitleDetails(app, item, resume, back).show();
+    }
+
+    private TitleDetails(MainActivity app, JSONObject item, JSONObject resume, Runnable back) {
         this.app = app;
         ui = app.ui;
         summary = item;
         title = item;
+        displayedSeason = resume.optInt("season");
+        selectedEpisode = resume;
         this.back = back;
         bulk = id(item).startsWith("mal-anime-");
     }
@@ -127,7 +133,7 @@ final class TitleDetails {
         ui.add(body, episodePanel, 0);
         watch = ui.action("▶ Play", Color.BLACK, 0xffececec, 28, () -> openServers(selectedEpisode));
         watch.setTextSize(14);
-        watch.setVisibility(bulk || episodic(title) ? View.GONE : View.VISIBLE);
+        watch.setVisibility(bulk || episodic(title) || displayedSeason > 0 ? View.GONE : View.VISIBLE);
         watch.setEnabled(titleLoaded || !Json.str(title, "video_url").isEmpty());
         LinearLayout.LayoutParams watchSize = new LinearLayout.LayoutParams(WRAP, ui.dp(46));
         watchSize.topMargin = ui.dp(18);
@@ -181,7 +187,7 @@ final class TitleDetails {
                 paintExtras(item);
             }, ignored -> {});
         } else if (extras.getChildCount() == 0) paintExtras(titleExtras);
-        if (episodic(title)) loadEpisodes();
+        if (episodic(title) || displayedSeason > 0) loadEpisodes();
         checkSaved();
     }
 
@@ -212,7 +218,7 @@ final class TitleDetails {
         TextView loading = ui.paragraph("Loading episodes…");
         ui.add(episodePanel, loading, 12);
         String key = id(title);
-        app.fetch(() -> EpisodeCatalogue.load(app.api, key), result -> {
+        EpisodeCatalogue.load(app, key, result -> {
             loadingEpisodes = false;
             episodeCatalogue = result;
             if (result.seasons.isEmpty()) {

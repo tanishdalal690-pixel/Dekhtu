@@ -5,11 +5,11 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 final class EpisodeCatalogue {
     final Map<Integer, String> seasons = new TreeMap<>();
@@ -31,24 +31,53 @@ final class EpisodeCatalogue {
         }
     }
 
-    static EpisodeCatalogue load(DekhopurApi api, String id) throws IOException {
-        List<JSONObject> episodes = Collections.emptyList();
-        IOException publishedError = null;
-        try {
-            episodes = Json.rows(api.get("episodes", "id", id));
-        } catch (IOException error) {
-            if (error instanceof DekhopurApi.Failure && ((DekhopurApi.Failure) error).status == 401) throw error;
-            publishedError = error;
-        }
+    static void load(MainActivity app, String id, Consumer<EpisodeCatalogue> ready, Consumer<Exception> failed) {
+        MetadataLoad load = new MetadataLoad(app.api, id, ready, failed);
+        app.fetch(() -> Json.rows(app.api.get("episodes", "id", id)), rows -> {
+            load.published = rows;
+            load.complete();
+        }, error -> {
+            load.publishedError = error;
+            load.complete();
+        });
+        app.fetch(() -> Json.asObject(app.api.get("anime-metadata", "id", id)), metadata -> {
+            load.metadata = metadata;
+            load.complete();
+        }, error -> {
+            load.metadataError = error;
+            load.complete();
+        });
+    }
+
+    private static final class MetadataLoad {
+        final DekhopurApi api;
+        final String titleId;
+        final Consumer<EpisodeCatalogue> ready;
+        final Consumer<Exception> failed;
+        List<JSONObject> published = Collections.emptyList();
         JSONObject metadata = new JSONObject();
-        try {
-            metadata = Json.asObject(api.get("anime-metadata", "id", id));
-        } catch (IOException error) {
-            if (episodes.isEmpty() || error instanceof DekhopurApi.Failure
-                    && ((DekhopurApi.Failure) error).status == 401) throw error;
+        Exception publishedError;
+        Exception metadataError;
+        int pending = 2;
+
+        MetadataLoad(DekhopurApi api, String titleId, Consumer<EpisodeCatalogue> ready, Consumer<Exception> failed) {
+            this.api = api;
+            this.titleId = titleId;
+            this.ready = ready;
+            this.failed = failed;
         }
-        if (publishedError != null && episodes.isEmpty() && !metadata.has("seasons")) throw publishedError;
-        return new EpisodeCatalogue(api, id, episodes, metadata);
+
+        void complete() {
+            if (--pending != 0) return;
+            if (published.isEmpty() && !metadata.has("seasons")) {
+                Exception error = metadataError != null ? metadataError : publishedError;
+                if (error != null) {
+                    failed.accept(error);
+                    return;
+                }
+            }
+            ready.accept(new EpisodeCatalogue(api, titleId, published, metadata));
+        }
     }
 
     List<JSONObject> episodes(int season) throws IOException {
@@ -73,9 +102,7 @@ final class EpisodeCatalogue {
             combined.put(number, row);
         }
         if (combined.isEmpty() && loadError != null) throw loadError;
-        List<JSONObject> result = new ArrayList<>(combined.values());
-        result.sort(Comparator.comparingInt(row -> row.optInt("episode")));
-        return result;
+        return new ArrayList<>(combined.values());
     }
 
     static JSONObject merge(JSONObject first, JSONObject second) {

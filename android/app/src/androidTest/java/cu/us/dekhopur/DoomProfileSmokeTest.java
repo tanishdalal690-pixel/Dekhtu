@@ -218,7 +218,10 @@ public class DoomProfileSmokeTest {
                             "video_url", season == 1 ? "https://example.invalid/episode.mp4" : "",
                             "embed", season == 2)).toString();
                 }
-                case "/api/episodes", "/api/home-continue", "/api/mylist" -> "[]";
+                case "/api/home-continue" -> new JSONArray().put(Json.object(
+                        "id", "tmdb-tv-700001", "title", "A test series", "season", 2, "episode", 1,
+                        "seconds", 0, "updated_at", System.currentTimeMillis())).toString();
+                case "/api/episodes", "/api/mylist" -> "[]";
                 case "/api/home-art", "/api/home-discovery", "/api/bulk-anime", "/api/resume-sync" -> "{}";
                 case "/api/server-two" -> "{\"available\":false}";
                 default -> throw new IOException("Unexpected test route " + request.url().encodedPath());
@@ -277,6 +280,13 @@ public class DoomProfileSmokeTest {
             get(phone, By.desc("Server 2 · Original Language"));
             get(phone, By.text("Cancel")).click();
             inScrollPage(phone, By.text("Cast"));
+            scenario.onActivity(activity -> {
+                assertEquals("title", activity.current);
+                activity.catalogue.saved(true);
+            });
+            get(phone, By.descStartsWith("A test series, S2")).click();
+            get(phone, By.text("DEKHOPUR COLLECTION"));
+            inScrollPage(phone, By.desc("Episode 1 · The return"));
             scenario.onActivity(activity -> assertEquals("title", activity.current));
         } finally {
             prefs.edit().remove("doom").apply();

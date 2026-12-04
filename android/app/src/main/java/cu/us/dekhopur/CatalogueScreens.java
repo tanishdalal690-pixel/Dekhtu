@@ -343,15 +343,19 @@ final class CatalogueScreens {
                         : "Add titles from their details to build your list."), 14);
                 ui.add(content, ui.button("Explore the catalogue", () -> browse("All", false)), 14);
             } else {
-                RecyclerView view = grid(rows, history, t -> { if (history) resume(t); else detail(t, () -> saved(false)); });
+                RecyclerView view = grid(rows, history, t -> { if (history) resume(t, () -> saved(true)); else detail(t, () -> saved(false)); });
                 content.addView(view, new LinearLayout.LayoutParams(MATCH, 0, 1));
             }
             app.setBody(content);
         }, error -> app.retry(error, () -> saved(history), null));
     }
 
-    private void resume(JSONObject item) {
-        app.player.open(item, item, () -> saved(true));
+    private void resume(JSONObject item, Runnable back) {
+        if (item.optInt("season") > 0 || episodic(item)) {
+            TitleDetails.show(app, item, item, back);
+        } else {
+            app.player.open(item, item, back);
+        }
     }
 
     private LinearLayout chips(LinearLayout parent) {
@@ -571,7 +575,7 @@ final class CatalogueScreens {
         if (!ranked && !resume) list.setRecycledViewPool(railPool);
         List<JSONObject> visible = items.subList(0, Math.min(items.size(), ranked ? 10 : 18));
         list.setAdapter(new Cards(visible, true, ranked, resume, t -> {
-            if (resume) app.player.open(t, t, this::home);
+            if (resume) resume(t, this::home);
             else detail(t, this::home);
         }));
         ui.add(parent, list, 4);
