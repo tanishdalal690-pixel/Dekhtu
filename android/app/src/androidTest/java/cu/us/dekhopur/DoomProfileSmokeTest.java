@@ -228,26 +228,34 @@ public class DoomProfileSmokeTest {
             UiDevice phone = UiDevice.getInstance(instrumentation);
             get(phone, By.desc("Browse")).click();
             get(phone, By.text("Explore the catalogue"));
-            inScrollPage(phone, By.text("Bollywood"));
+            get(phone, By.descStartsWith("Marvel · "));
+            scenario.onActivity(activity -> {
+                View page = activity.body.findViewWithTag("browseCategories");
+                assertNotNull("Browse should have a category viewport", page);
+                assertTrue("Browse should display the category viewport", page.isShown());
+                View category = page.findViewWithTag("Bollywood");
+                assertNotNull("Browse should have the website’s Bollywood tile", category);
+                assertTrue("The Bollywood tile should have a click action", category.hasOnClickListeners());
+            });
             get(phone, By.desc("Search")).click();
             get(phone, By.desc("A test series")).click();
             get(phone, By.text("DEKHOPUR COLLECTION"));
             inScrollPage(phone, By.desc("Select season")).click();
             get(phone, By.text("Season 2")).click();
-            inScrollPage(phone, By.text("Episode 1 · The return")).click();
+            inScrollPage(phone, By.desc("Episode 1 · The return")).click();
             get(phone, By.text("Choose a server"));
             get(phone, By.text("A test series · S2 E1"));
-            get(phone, By.text("Server 1"));
-            get(phone, By.text("Server 2"));
+            get(phone, By.descStartsWith("Server 1 · "));
+            get(phone, By.descStartsWith("Server 2 · "));
             get(phone, By.text("Cancel")).click();
-            get(phone, By.text("Episode 1 · The return"));
+            get(phone, By.desc("Episode 1 · The return"));
             scenario.onActivity(activity -> assertEquals("title", activity.current));
 
             phone.pressBack();
             get(phone, By.desc("A test movie")).click();
             inScrollPage(phone, By.text("▶ Play").enabled(true)).click();
             get(phone, By.text("Choose a server"));
-            get(phone, By.text("Original Language"));
+            get(phone, By.desc("Server 2 · Original Language"));
             get(phone, By.text("Cancel")).click();
             inScrollPage(phone, By.text("Cast"));
             scenario.onActivity(activity -> assertEquals("title", activity.current));
@@ -293,14 +301,21 @@ public class DoomProfileSmokeTest {
         return target == null ? get(phone, selector) : target;
     }
 
+    private static String describeHierarchy(String hierarchy) {
+        var nodes = Pattern.compile("(text|content-desc)=\"([^\"]+)\"").matcher(hierarchy);
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        while (nodes.find() && labels.size() < 32) labels.add(nodes.group(2));
+        return "Visible items " + String.join(" | ", labels);
+    }
+
     private static UiObject2 get(UiDevice device, BySelector selector) {
         UiObject2 result = device.wait(Until.findObject(selector), 12_000);
         if (result == null) {
             ByteArrayOutputStream hierarchy = new ByteArrayOutputStream();
             try {
                 device.dumpWindowHierarchy(hierarchy);
-                throw new AssertionError("Missing UI element " + selector + "\n"
-                        + new String(hierarchy.toByteArray(), StandardCharsets.UTF_8));
+                throw new AssertionError("Missing UI element " + selector
+                        + " · " + describeHierarchy(new String(hierarchy.toByteArray(), StandardCharsets.UTF_8)));
             } catch (IOException unavailable) {
                 throw new AssertionError("Missing UI element " + selector, unavailable);
             }

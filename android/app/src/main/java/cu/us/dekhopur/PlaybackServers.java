@@ -170,12 +170,14 @@ final class PlaybackServers {
 
         void unavailable(String note) {
             label.setText(note);
+            button.setContentDescription(name + " · " + note);
             button.setEnabled(false);
             button.setAlpha(.61f);
         }
 
         void enable(Source source) {
             label.setText(source.label);
+            button.setContentDescription(name + " · " + source.label);
             button.setEnabled(true);
             button.setAlpha(1f);
             button.setOnClickListener(ignored -> {

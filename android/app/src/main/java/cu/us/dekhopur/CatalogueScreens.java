@@ -961,6 +961,7 @@ final class CatalogueScreens {
             categoryGrid = ui.column();
             ui.pad(categoryGrid, 20, 0, 20, 26);
             categoryScroll = ui.scroll(categoryGrid);
+            categoryScroll.setTag("browseCategories");
             panel.addView(categoryScroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
             categoryScroll.setVisibility(View.GONE);
             categoryScroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> loadCoverArt());
@@ -1133,6 +1134,15 @@ final class CatalogueScreens {
             ui.add(labels, ui.text(label, 17, Color.WHITE, true), 0);
             ui.add(labels, count, 3);
             tile.addView(labels, ui.frame(MATCH, WRAP, Gravity.BOTTOM));
+            tile.setTag(label);
+            tile.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(
+                        View view, android.view.accessibility.AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(view, info);
+                    info.setClassName(android.widget.Button.class.getName());
+                    info.setContentDescription(label + (count.length() > 0 ? " · " + count.getText() : ""));
+                }
+            });
             tile.setOnClickListener(view -> open.run());
             tile.setFocusable(true);
             return tile;

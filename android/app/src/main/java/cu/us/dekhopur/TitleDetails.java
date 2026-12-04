@@ -311,6 +311,7 @@ final class TitleDetails {
             LinearLayout.LayoutParams labelSize = new LinearLayout.LayoutParams(0, WRAP, 1);
             labelSize.leftMargin = ui.dp(10);
             row.addView(label, labelSize);
+            row.setContentDescription(EpisodeCatalogue.label(episode));
             row.setFocusable(true);
             row.setOnClickListener(view -> {
                 chooseEpisode(episode);
