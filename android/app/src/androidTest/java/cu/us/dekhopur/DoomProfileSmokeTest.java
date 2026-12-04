@@ -170,13 +170,12 @@ public class DoomProfileSmokeTest {
         }
     }
 
-    @androidx.annotation.RequiresApi(28)
     private static boolean rootsAreAnimated(ActivityScenario<MainActivity> scenario) {
         AtomicBoolean playing = new AtomicBoolean();
         long timeout = SystemClock.uptimeMillis() + 4500;
         do {
             scenario.onActivity(activity -> playing.set(find(activity.body,
-                    view -> view instanceof ImageView image && image.isShown()
+                    view -> Build.VERSION.SDK_INT >= 28 && view instanceof ImageView image && image.isShown()
                             && image.getDrawable() instanceof AnimatedImageDrawable roots && roots.isRunning()) != null));
             if (playing.get()) return true;
             SystemClock.sleep(40);
