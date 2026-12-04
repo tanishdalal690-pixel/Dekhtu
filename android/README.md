@@ -1,0 +1,2 @@
+# Dekhopur Android preview
+WebView-based mobile and Android TV launcher for https://dekhopur.us.cu. Existing site controls are reused. TV D-pad behavior depends on website focus support; dedicated TV UI, native player, offline downloads, TV banner, production signing and device testing remain future work. Build with Gradle 8.9, JDK 17 and Android SDK 35 using `gradle -p android assembleDebug` from repo root. Debug APK is for testing only. No backend changes.
