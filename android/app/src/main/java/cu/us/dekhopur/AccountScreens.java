@@ -401,7 +401,7 @@ final class AccountScreens {
     }
 
     static int color(String text, int fallback) {
-        try { return Color.parseColor(text); }
-        catch (IllegalArgumentException invalid) { return fallback; }
+        if (text == null || !text.matches("#[0-9a-fA-F]{6}")) return fallback;
+        return 0xff000000 | Integer.parseInt(text.substring(1), 16);
     }
 }

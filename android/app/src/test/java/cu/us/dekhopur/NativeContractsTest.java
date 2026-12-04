@@ -11,6 +11,18 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 public class NativeContractsTest {
+    @Test public void familyProfileTilesUseThemeAccentWhenTheApiOmitsIt() throws Exception {
+        JSONObject response = new JSONObject("{\"profiles\":[{\"id\":\"main\",\"name\":\"Viewer\",\"avatar\":\"🎬\"}]}");
+        JSONObject profile = Json.rows(response.optJSONArray("profiles")).get(0);
+        int defaultAccent = 0xffa72659;
+        int doomAccent = 0xff34573e;
+        assertEquals(defaultAccent, AccountScreens.color(Json.str(profile, "accent"), defaultAccent));
+        assertEquals(doomAccent, AccountScreens.color(Json.str(Json.object("name", "+"), "accent"), doomAccent));
+        assertEquals(defaultAccent, AccountScreens.color(null, defaultAccent));
+        assertEquals(defaultAccent, AccountScreens.color("#broken", defaultAccent));
+        assertEquals(0xff34ab5f, AccountScreens.color("#34aB5F", defaultAccent));
+    }
+
     @Test public void distinguishesCatalogueMoviesSeriesAnimeAndHindiFeed() {
         JSONObject anime = Json.object("id", "tmdb-tv-60572", "title", "Pokémon", "original_language", "ja");
         JSONObject series = Json.object("id", "tmdb-tv-1", "title", "Series", "original_language", "en");
