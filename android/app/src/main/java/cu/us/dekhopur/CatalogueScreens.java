@@ -236,6 +236,7 @@ final class CatalogueScreens {
         } else {
             refreshCatalogue();
             if (homeFeed != null) homeFeed.refreshHistory();
+            if (homeHero != null) homeHero.schedule();
         }
     }
 
@@ -812,11 +813,11 @@ final class CatalogueScreens {
 
         private void schedule() {
             app.main.removeCallbacks(timer);
-            if (ui.motion() && featured.size() > 1 && frame.isAttachedToWindow()) app.main.postDelayed(timer, 7200);
+            if (ui.motion() && featured.size() > 1 && frame.isShown()) app.main.postDelayed(timer, 7200);
         }
 
         private void advance() {
-            if (!frame.isAttachedToWindow()) return;
+            if (!frame.isShown()) return;
             if (frame.hasWindowFocus() && frame.getLocalVisibleRect(visible)
                     && visible.height() >= frame.getHeight() / 2) {
                 position = (position + 1) % featured.size();

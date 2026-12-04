@@ -141,6 +141,10 @@ public class DoomProfileSmokeTest {
                 field.setText("Doom");
                 activity.viewport.findViewWithTag("music").performClick();
                 music.set(activity.body.getChildAt(0));
+                assertTrue("The Home view should stay attached while Music is selected", home.get().isAttachedToWindow());
+                assertFalse("Only the selected tab should be visible", home.get().isShown());
+                assertTrue("The Browse view should stay attached", browse.get().isAttachedToWindow());
+                assertFalse("Hidden search should leave the accessibility tree", search.get().isShown());
             });
             get(phone, By.text("Featured for you"));
             scenario.onActivity(activity -> {

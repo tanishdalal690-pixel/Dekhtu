@@ -45,6 +45,8 @@ public final class MainActivity extends Activity {
     private final Map<String, FrameLayout> tabs = new HashMap<>();
     private FrameLayout tabViewport;
     private LinearLayout tabLayout;
+    private FrameLayout tabHost;
+    private FrameLayout activeTab;
     Design ui;
     DekhopurApi api;
     SharedPreferences prefs;
@@ -154,6 +156,11 @@ public final class MainActivity extends Activity {
             shell(name, onBack);
             tabViewport = viewport;
             tabLayout = layout;
+            tabHost = new FrameLayout(this);
+            layout.removeViewAt(1);
+            layout.addView(tabHost, 1, new LinearLayout.LayoutParams(MATCH, 0, 1));
+            tabHost.addView(body, ui.frame(MATCH, MATCH, Gravity.FILL));
+            activeTab = body;
             tabs.put(name, body);
             return true;
         }
@@ -164,28 +171,38 @@ public final class MainActivity extends Activity {
         navigate(name, onBack);
         if (first) {
             target = new FrameLayout(this);
+            tabHost.addView(target, ui.frame(MATCH, MATCH, Gravity.FILL));
             tabs.put(name, target);
         }
         boolean reattach = viewport != tabViewport;
         viewport = tabViewport;
         layout = tabLayout;
         body = target;
-        if (layout.getChildAt(1) != target) {
-            layout.removeViewAt(1);
-            layout.addView(target, 1, new LinearLayout.LayoutParams(MATCH, 0, 1));
+        if (activeTab != target) {
+            if (activeTab != null) activeTab.setVisibility(View.GONE);
+            target.setVisibility(View.VISIBLE);
+            activeTab = target;
         }
         updateDock((LinearLayout) layout.getChildAt(2), name);
         if (reattach) setContentView(viewport);
         return first;
     }
 
-    void invalidateTab(String name) { tabs.remove(name); }
+    void invalidateTab(String name) {
+        FrameLayout removed = tabs.remove(name);
+        if (removed == null) return;
+        tabHost.removeView(removed);
+        if (activeTab == removed) activeTab = null;
+    }
 
     void clearTabs() {
         catalogue.clearTabViews();
         tabs.clear();
+        if (tabHost != null) tabHost.removeAllViews();
         tabViewport = null;
         tabLayout = null;
+        tabHost = null;
+        activeTab = null;
     }
 
     boolean retainsTab(FrameLayout target) { return tabs.containsValue(target); }

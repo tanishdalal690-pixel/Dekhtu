@@ -278,7 +278,7 @@ final class DoomMode {
         Runnable clock = new Runnable() {
             @Override public void run() {
                 if (!text.isAttachedToWindow()) return;
-                text.setText(prefix + countdown());
+                if (text.isShown()) text.setText(prefix + countdown());
                 app.main.postDelayed(this, 1000);
             }
         };
@@ -388,6 +388,11 @@ final class DoomMode {
         @Override public void onWindowFocusChanged(boolean focused) {
             super.onWindowFocusChanged(focused);
             visibility();
+        }
+
+        @Override protected void onVisibilityChanged(View changedView, int visibility) {
+            super.onVisibilityChanged(changedView, visibility);
+            if (moving != null) visibility();
         }
 
         void replay() {
