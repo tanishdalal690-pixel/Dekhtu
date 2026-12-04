@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' version '8.7.3' }
 android { namespace 'cu.us.dekhopur'; compileSdk 35
- defaultConfig { applicationId 'cu.us.dekhopur'; minSdk 23; targetSdk 35; versionCode 1; versionName '0.1.0' }
+ defaultConfig { applicationId 'cu.us.dekhopur'; minSdk 23; targetSdk 34; versionCode 2; versionName '0.2.0' }
 }
+dependencies { implementation 'androidx.media3:media3-exoplayer:1.5.1'; implementation 'androidx.media3:media3-exoplayer-hls:1.5.1'; implementation 'androidx.media3:media3-ui:1.5.1'; implementation 'com.github.bumptech.glide:glide:4.16.0'; implementation 'androidx.recyclerview:recyclerview:1.3.2' }
