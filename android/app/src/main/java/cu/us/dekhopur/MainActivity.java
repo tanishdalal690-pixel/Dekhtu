@@ -1,50 +1,358 @@
 package cu.us.dekhopur;
-import android.app.Activity;
-import android.os.Bundle;
-import android.graphics.Color;
-import android.view.*;
-import android.widget.*;
-import android.text.*;
-import androidx.recyclerview.widget.*;
-import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.common.MediaItem;
-import androidx.media3.ui.PlayerView;
-import com.bumptech.glide.Glide;
-import org.json.*;
-import java.net.*;
-import java.io.*;
-import java.util.*;
-import java.util.concurrent.*;
 
-public class MainActivity extends Activity {
- static final String BASE="https://dekhopur.us.ci";
- final ExecutorService io=Executors.newSingleThreadExecutor();
- final ArrayList<JSONObject> rows=new ArrayList<>(), filtered=new ArrayList<>();
- LinearLayout root; ExoPlayer player; String screen="login";
- final CookieManager cookies=new CookieManager(null,CookiePolicy.ACCEPT_ORIGINAL_SERVER);
- int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
- @Override public void onCreate(Bundle b){super.onCreate(b);login();}
- void page(String title){root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(16),dp(16),dp(12));root.setBackgroundColor(0xff101014);setContentView(root);TextView h=label(title,26);h.setTextColor(0xffff3949);root.addView(h);}
- TextView label(String t,int size){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(Color.WHITE);v.setPadding(0,dp(8),0,dp(8));return v;}
- Button button(String t,Runnable r){Button b=new Button(this);b.setText(t);b.setOnClickListener(v->r.run());return b;}
- String request(String path,JSONObject body)throws Exception{URI uri=URI.create(BASE+path);HttpURLConnection c=(HttpURLConnection)uri.toURL().openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);try{for(Map.Entry<String,List<String>> e:cookies.get(uri,Collections.emptyMap()).entrySet())for(String v:e.getValue())c.addRequestProperty(e.getKey(),v);c.setRequestProperty("Accept","application/json");if(body!=null){c.setRequestMethod("POST");c.setRequestProperty("Origin",BASE);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}}int status=c.getResponseCode();cookies.put(uri,c.getHeaderFields());if(status<200||status>=300)throw new IOException("Server returned "+status);try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);return out.toString("UTF-8");}}finally{c.disconnect();}}
- android.graphics.drawable.GradientDrawable bg(int a,int z,int radius,int stroke){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{a,z});d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
- TextView styled(String s,int size,int color,boolean bold){TextView t=label(s,size);t.setTextColor(color);if(bold)t.setTypeface(null,android.graphics.Typeface.BOLD);return t;}
- void login(){screen="login";ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(20),dp(24),dp(20),dp(32));outer.setBackground(bg(0xff451326,0xff08080b,0,0));scroll.addView(outer);setContentView(scroll);
- LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(this);logo.setImageResource(cu.us.dekhopur.R.drawable.dekhopur_mark);header.addView(logo,new LinearLayout.LayoutParams(dp(34),dp(34)));TextView brand=styled("Dekhopur",24,Color.WHITE,true);brand.setPadding(dp(10),0,0,0);header.addView(brand);outer.addView(header);
- LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(24),dp(24),dp(24),dp(24));card.setBackground(bg(0xff25232b,0xff101015,28,0x40ffffff));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(48);outer.addView(card,cp);
- TextView eyebrow=styled("YOUR NEXT STORY AWAITS",11,0xffff728b,true);eyebrow.setLetterSpacing(.22f);card.addView(eyebrow);TextView heading=styled("Welcome back.",36,Color.WHITE,true);card.addView(heading);TextView subtitle=styled("Sign in or create an account to explore Dekhopur.",14,0xffbcbac5,false);card.addView(subtitle);
- EditText u=new EditText(this),p=new EditText(this);u.setSingleLine();p.setSingleLine();u.setHint("Enter your username");p.setHint("Enter your password");p.setInputType(129);for(EditText e:new EditText[]{u,p}){e.setTextSize(16);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff9996a2);e.setPadding(dp(15),dp(15),dp(15),dp(15));e.setBackground(bg(0x09ffffff,0x09ffffff,12,0x40ffffff));}card.addView(styled("Username",13,Color.WHITE,true));card.addView(u);card.addView(styled("Password",13,Color.WHITE,true));FrameLayout pw=new FrameLayout(this);p.setPadding(dp(15),dp(15),dp(72),dp(15));pw.addView(p,new FrameLayout.LayoutParams(-1,-2));TextView toggle=styled("Show",13,0xffdddddd,false);FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(dp(64),-1,Gravity.RIGHT);toggle.setGravity(Gravity.CENTER);pw.addView(toggle,tp);toggle.setOnClickListener(v->{boolean show=p.getInputType()==129;p.setInputType(show?145:129);p.setSelection(p.length());toggle.setText(show?"Hide":"Show");});card.addView(pw);
- Button go=new Button(this);go.setAllCaps(false);go.setText("Sign in");go.setTextColor(Color.WHITE);go.setBackground(bg(0xffe50935,0xffb90b30,12,0));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(52));gp.topMargin=dp(24);card.addView(go,gp);TextView separator=styled("New to Dekhopur?",12,0xffaaaaaa,false);separator.setGravity(Gravity.CENTER);card.addView(separator);Button mode=new Button(this);mode.setAllCaps(false);mode.setText("Create account");mode.setTextColor(Color.WHITE);mode.setBackground(bg(0x00000000,0x00000000,12,0x50ffffff));card.addView(mode,new LinearLayout.LayoutParams(-1,dp(52)));TextView status=styled("",14,0xffff9bad,false);card.addView(status);final boolean[] reg={false};mode.setOnClickListener(v->{reg[0]=!reg[0];heading.setText(reg[0]?"Create your account.":"Welcome back.");subtitle.setText(reg[0]?"Choose a username and a password of 8–128 characters.":"Sign in to continue watching.");go.setText(reg[0]?"Create account":"Sign in");separator.setText(reg[0]?"Already have an account?":"New to Dekhopur?");mode.setText(reg[0]?"Back to sign in":"Create account");status.setText("");});
- go.setOnClickListener(v->{String name=u.getText().toString().trim(),pass=p.getText().toString();String endpoint=reg[0]?"/api/register":name.equalsIgnoreCase("tanish")?"/api/owner":"/api/login";go.setEnabled(false);status.setText("Signing in…");io.execute(()->{try{JSONObject result=new JSONObject(request(endpoint,new JSONObject().put("username",name).put("password",pass)));if(result.has("error"))throw new IOException("Sign in rejected");runOnUiThread(()->{p.setText("");load();});}catch(Exception e){runOnUiThread(()->{go.setEnabled(true);status.setText("Sign in failed: "+(e instanceof IOException?e.getMessage():"Invalid server response"));});}});});card.setAlpha(0);card.setTranslationY(dp(12));card.animate().alpha(1).translationY(0).setDuration(450).start();}
- void load(){screen="loading";page("DEKHOPUR");root.addView(label("Loading catalogue…",18));io.execute(()->{try{JSONArray a=new JSONArray(request("/api/titles?compact=1&rev=18",null));ArrayList<JSONObject> data=new ArrayList<>();for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x!=null)data.add(x);}runOnUiThread(()->{rows.clear();rows.addAll(data);home();});}catch(Exception e){runOnUiThread(()->{page("DEKHOPUR");root.addView(label("Catalogue unavailable. Your account may require profile selection.",16));root.addView(button("Retry",()->load()));root.addView(button("Sign in again",()->login()));});}});}
- void home(){screen="home";page("DEKHOPUR");EditText search=new EditText(this);search.setSingleLine();search.setHint("Search movies, series and anime");root.addView(search);RecyclerView grid=new RecyclerView(this);grid.setLayoutManager(new GridLayoutManager(this,getResources().getConfiguration().screenWidthDp>=600?5:3));root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));filtered.clear();filtered.addAll(rows);Cards adapter=new Cards();grid.setAdapter(adapter);search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){filtered.clear();for(JSONObject x:rows)if(x.optString("title").toLowerCase(Locale.ROOT).contains(s.toString().toLowerCase(Locale.ROOT)))filtered.add(x);adapter.notifyDataSetChanged();}public void afterTextChanged(Editable e){}});}
- class Holder extends RecyclerView.ViewHolder{ImageView image;TextView title;Holder(LinearLayout l,ImageView i,TextView t){super(l);image=i;title=t;}}
- class Cards extends RecyclerView.Adapter<Holder>{public int getItemCount(){return filtered.size();}public Holder onCreateViewHolder(ViewGroup parent,int type){LinearLayout l=new LinearLayout(MainActivity.this);l.setOrientation(1);l.setPadding(dp(4),dp(4),dp(4),dp(4));ImageView i=new ImageView(MainActivity.this);i.setScaleType(ImageView.ScaleType.CENTER_CROP);l.addView(i,new LinearLayout.LayoutParams(-1,dp(160)));TextView t=label("",13);t.setMaxLines(2);l.addView(t);return new Holder(l,i,t);}public void onBindViewHolder(Holder h,int pos){JSONObject x=filtered.get(pos);h.title.setText(x.optString("title"));String url=x.optString("poster_url");if(url.startsWith("/"))url=BASE+url;Glide.with(MainActivity.this).load(url).centerCrop().into(h.image);h.itemView.setOnClickListener(v->detail(x));}}
- void detail(JSONObject x){screen="detail";page(x.optString("title"));root.addView(button("Back to catalogue",()->home()));String url=x.optString("video_url");String path="";try{URI u=URI.create(url);if("https".equalsIgnoreCase(u.getScheme()))path=u.getPath().toLowerCase(Locale.ROOT);}catch(Exception ignored){}if(path.endsWith(".mp4")||path.endsWith(".m3u8"))root.addView(button("Play",()->play(url)));else root.addView(label("Native playback is not available for this source yet.",16));}
- void play(String url){screen="player";page("Now playing");PlayerView view=new PlayerView(this);root.addView(view,new LinearLayout.LayoutParams(-1,0,1));player=new ExoPlayer.Builder(this).build();view.setPlayer(player);player.setMediaItem(MediaItem.fromUri(url));player.prepare();player.play();root.addView(button("Back",()->{release();home();}));}
- void release(){if(player!=null){player.release();player=null;}}
- @Override public void onBackPressed(){if(screen.equals("player")||screen.equals("detail")){release();home();}else super.onBackPressed();}
- @Override protected void onStop(){if(player!=null)player.pause();super.onStop();}
- @Override protected void onDestroy(){release();io.shutdownNow();super.onDestroy();}
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+import static cu.us.dekhopur.Design.MATCH;
+import static cu.us.dekhopur.Design.WRAP;
+
+public final class MainActivity extends Activity {
+    final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService reads = Executors.newFixedThreadPool(4);
+    private final ExecutorService writes = Executors.newSingleThreadExecutor();
+    Design ui;
+    DekhopurApi api;
+    SharedPreferences prefs;
+    volatile JSONObject identity = new JSONObject();
+    FrameLayout viewport;
+    LinearLayout layout;
+    FrameLayout body;
+    String current = "";
+    int generation;
+    AccountScreens account;
+    CatalogueScreens catalogue;
+    PlayerScreen player;
+    MusicScreen music;
+    OwnerScreens owner;
+    DoomMode doom;
+    Consumer<Uri> imageResult;
+    private Runnable back;
+    private boolean destroyed;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("dekhopur", MODE_PRIVATE);
+        ui = new Design(this);
+        ui.doom = prefs.getBoolean("doom", false);
+        api = ((DekhopurApplication) getApplication()).api;
+        account = new AccountScreens(this);
+        catalogue = new CatalogueScreens(this);
+        player = new PlayerScreen(this);
+        music = new MusicScreen(this);
+        owner = new OwnerScreens(this);
+        doom = new DoomMode(this);
+        restore();
+    }
+
+    void restore() {
+        if (!api.hasSession()) {
+            account.login(false);
+            return;
+        }
+        page("restore", null);
+        loading("Connecting to Dekhopur…");
+        fetch(() -> Json.asObject(api.get("me")), me -> {
+            if (Json.str(me, "username").isEmpty()) {
+                api.clearSession();
+                account.login(false);
+            } else {
+                identity = me;
+                if (me.optBoolean("profile_selected")) catalogue.home();
+                else account.profiles(false);
+            }
+        }, error -> retry(error, this::restore, account::logout));
+    }
+
+    boolean signedIn() { return !Json.str(identity, "username").isEmpty(); }
+
+    boolean isOwner() { return "owner".equals(Json.str(identity, "role")); }
+
+    void page(String name, Runnable onBack) {
+        if (current.equals("player") && !name.equals("player")) player.close();
+        if (current.equals("intro") && !name.equals("intro")) doom.releaseIntro();
+        hideKeyboard();
+        generation++;
+        current = name;
+        back = onBack;
+        viewport = new FrameLayout(this);
+        viewport.setBackgroundColor(ui.background());
+        layout = ui.column();
+        body = new FrameLayout(this);
+        layout.addView(body, new LinearLayout.LayoutParams(MATCH, 0, 1));
+        viewport.addView(layout, new FrameLayout.LayoutParams(MATCH, MATCH));
+        getWindow().setStatusBarColor(ui.background());
+        getWindow().setNavigationBarColor(ui.background());
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            viewport.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bar = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(bar.left, bar.top, bar.right, bar.bottom);
+                return insets;
+            });
+        }
+        setContentView(viewport);
+    }
+
+    void setBody(View view) {
+        body.removeAllViews();
+        body.addView(view, new FrameLayout.LayoutParams(MATCH, MATCH));
+    }
+
+    void topBar(String title, Runnable onBack) {
+        LinearLayout header = ui.row();
+        ui.pad(header, 12, 2, 12, 2);
+        header.setBackgroundColor(ui.doom ? 0xff0b120e : 0xff101014);
+        if (onBack != null) header.addView(ui.action("‹", Color.WHITE, 0, 12, onBack));
+        TextView heading = ui.heading(title, 21);
+        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        header.addView(heading, new LinearLayout.LayoutParams(0, WRAP, 1));
+        layout.addView(header, 0, new LinearLayout.LayoutParams(MATCH, ui.dp(56)));
+    }
+
+    void shell(String name, Runnable onBack) {
+        page(name, onBack);
+        LinearLayout header = ui.row();
+        ui.pad(header, 15, 3, 8, 3);
+        header.setBackground(ui.gradient(ui.doom ? 0xff1a3024 : 0xff19141d, ui.background(), 0, 0));
+        ImageView logo = ui.icon(R.drawable.dekhopur_mark, ui.doom ? 0xffb6d5c3 : 0);
+        logo.setContentDescription("Dekhopur Home");
+        logo.setFocusable(true);
+        logo.setOnClickListener(view -> catalogue.home());
+        header.addView(logo, new LinearLayout.LayoutParams(ui.dp(32), ui.dp(32)));
+        header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        if (isOwner()) header.addView(toolIcon(R.drawable.ic_studio, "Owner console", owner::menu));
+        header.addView(toolIcon(R.drawable.ic_doom, ui.doom ? "Exit Doom" : "Enter Doom", this::toggleDoom));
+        TextView profile = account.avatar(identity, 32);
+        profile.setContentDescription("Profiles and My List");
+        profile.setOnClickListener(view -> account.menu());
+        profile.setFocusable(true);
+        FrameLayout profileButton = new FrameLayout(this);
+        profileButton.addView(profile, ui.frame(32, 32, Gravity.CENTER));
+        header.addView(profileButton, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        layout.addView(header, 0, new LinearLayout.LayoutParams(MATCH, ui.dp(54)));
+
+        LinearLayout nav = ui.row();
+        ui.pad(nav, 5, 1, 5, 1);
+        nav.setBackground(ui.gradient(ui.doom ? 0xff203528 : 0xff28242f,
+                ui.doom ? 0xff111d15 : 0xff17171d, 24, Design.STROKE));
+        addNav(nav, "Home", name.equals("home"), R.drawable.ic_home, catalogue::home);
+        addNav(nav, "Browse", name.equals("browse"), R.drawable.ic_browse, () -> catalogue.browse("All", false));
+        addNav(nav, "Search", name.equals("search"), R.drawable.ic_search, () -> catalogue.browse("All", true));
+        addNav(nav, "Music", name.equals("music"), R.drawable.ic_music, music::show);
+        LinearLayout.LayoutParams dock = new LinearLayout.LayoutParams(MATCH, ui.dp(58));
+        dock.setMargins(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(8));
+        layout.addView(nav, dock);
+    }
+
+    private View toolIcon(int resource, String label, Runnable action) {
+        FrameLayout target = new FrameLayout(this);
+        target.addView(ui.icon(resource, Design.WHITE), ui.frame(23, 23, Gravity.CENTER));
+        target.setContentDescription(label);
+        target.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(46), ui.dp(48)));
+        target.setFocusable(true);
+        target.setOnClickListener(view -> action.run());
+        return target;
+    }
+
+    private void addNav(LinearLayout nav, String title, boolean active, int icon, Runnable action) {
+        int tint = active ? ui.accent() : 0xffd4cdd8;
+        LinearLayout item = ui.column();
+        item.setGravity(Gravity.CENTER);
+        item.setContentDescription(title);
+        item.setSelected(active);
+        item.setFocusable(true);
+        if (active) item.setBackground(ui.fill(ui.doom ? 0x226bf8a1 : 0x22ff587c, 20));
+        ui.centered(item, ui.icon(icon, tint), 22, 22, 0);
+        TextView caption = ui.text(title, 11, tint, active);
+        caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ui.centered(item, caption, WRAP, WRAP, 3);
+        item.setOnClickListener(view -> action.run());
+        nav.addView(item, new LinearLayout.LayoutParams(0, MATCH, 1));
+    }
+
+    void loading(String label) {
+        LinearLayout loading = ui.column();
+        loading.setGravity(Gravity.CENTER);
+        ProgressBar progress = new ProgressBar(this);
+        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.accent()));
+        ui.centered(loading, progress, 35, 35, 0);
+        ui.centered(loading, ui.paragraph(label), WRAP, WRAP, 16);
+        setBody(loading);
+    }
+
+    LinearLayout form() {
+        LinearLayout content = ui.column();
+        ui.pad(content, 16, 14, 16, 24);
+        ScrollView scroll = ui.scroll(content);
+        setBody(scroll);
+        return content;
+    }
+
+    void retry(Exception error, Runnable again, Runnable alternative) {
+        LinearLayout content = form();
+        ui.add(content, ui.heading("Something went wrong", 24), 8);
+        ui.add(content, ui.paragraph(explain(error)), 10);
+        ui.add(content, ui.primary("Try again", again), 18);
+        if (alternative != null) ui.add(content, ui.button("Sign out", alternative), 8);
+    }
+
+    void alert(String title, String detail) {
+        if (destroyed || isFinishing()) return;
+        new AlertDialog.Builder(this).setTitle(title).setMessage(detail).setPositiveButton("OK", null).show();
+    }
+
+    void confirm(String title, String detail, String label, Runnable action) {
+        new AlertDialog.Builder(this).setTitle(title).setMessage(detail)
+                .setNegativeButton("Cancel", null).setPositiveButton(label, (dialog, which) -> action.run()).show();
+    }
+
+    void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    String explain(Exception error) {
+        if (error instanceof DekhopurApi.Failure) return error.getMessage();
+        if (error instanceof java.net.SocketTimeoutException || error instanceof java.io.InterruptedIOException) {
+            return "Dekhopur took too long to respond. Try again.";
+        }
+        return "Could not complete the request. Check your connection and try again.";
+    }
+
+    void expired() {
+        owner.clear();
+        api.clearSession();
+        identity = new JSONObject();
+        catalogue.clear();
+        music.reset();
+        account.login(false);
+        toast("Sign in to continue.");
+    }
+
+    <T> void fetch(Callable<T> job, Consumer<T> success, Consumer<Exception> fail) {
+        submit(reads, generation, job, success, fail);
+    }
+
+    <T> void change(Callable<T> job, Consumer<T> success, Consumer<Exception> fail) {
+        submit(writes, generation, job, success, fail);
+    }
+
+    void background(Callable<?> job) {
+        submit(writes, -1, job, ignored -> {}, ignored -> {});
+    }
+
+    private <T> void submit(ExecutorService executor, int page, Callable<T> job,
+                            Consumer<T> success, Consumer<Exception> fail) {
+        if (destroyed) return;
+        executor.execute(() -> {
+            try {
+                T value = job.call();
+                main.post(() -> {
+                    if (!destroyed && (page < 0 || generation == page)) success.accept(value);
+                });
+            } catch (Exception error) {
+                main.post(() -> {
+                    if (destroyed || page >= 0 && generation != page) return;
+                    if (page >= 0 && signedIn() && error instanceof DekhopurApi.Failure
+                            && ((DekhopurApi.Failure) error).status == 401) expired();
+                    else fail.accept(error);
+                });
+            }
+        });
+    }
+
+    void hideKeyboard() {
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            focused.clearFocus();
+        }
+    }
+
+    void chooseImage(Consumer<Uri> result) {
+        imageResult = result;
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.setType("image/*");
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(picker, 45);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != 45) return;
+        Consumer<Uri> callback = imageResult;
+        imageResult = null;
+        if (callback != null && result == RESULT_OK && data != null && data.getData() != null) {
+            callback.accept(data.getData());
+        }
+    }
+
+    void toggleDoom() {
+        String from = current;
+        ui.doom = !ui.doom;
+        prefs.edit().putBoolean("doom", ui.doom).apply();
+        doom.transition(() -> {
+            if (!signedIn()) account.login(false);
+            else if (from.equals("music")) music.show();
+            else if (!catalogue.restoreSection(from)) catalogue.home();
+        });
+    }
+
+    @Override public void onBackPressed() {
+        if (current.equals("player") && player.exitFullscreen()) return;
+        if (back != null) back.run();
+        else super.onBackPressed();
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        player.configurationChanged(configuration);
+    }
+
+    @Override protected void onStop() {
+        player.pause();
+        music.pause();
+        doom.pause();
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        player.close();
+        music.reset();
+        doom.releaseIntro();
+        main.removeCallbacksAndMessages(null);
+        destroyed = true;
+        reads.shutdownNow();
+        writes.shutdown();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        super.onDestroy();
+    }
 }

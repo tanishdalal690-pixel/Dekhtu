@@ -1,0 +1,117 @@
+[
+  {
+    "title": "Bollywood Romance",
+    "desc": "Love songs",
+    "symbol": "♡",
+    "songs": [
+      [
+        "Tum Hi Ho",
+        "Arijit Singh"
+      ],
+      [
+        "Channa Mereya",
+        "Arijit Singh"
+      ],
+      [
+        "Raataan Lambiyan",
+        "Jubin Nautiyal"
+      ],
+      [
+        "Kesariya",
+        "Arijit Singh"
+      ]
+    ]
+  },
+  {
+    "title": "Punjabi Vibes",
+    "desc": "On repeat",
+    "symbol": "♫",
+    "songs": [
+      [
+        "Elevated",
+        "Shubh"
+      ],
+      [
+        "Excuses",
+        "AP Dhillon"
+      ],
+      [
+        "Brown Munde",
+        "AP Dhillon"
+      ],
+      [
+        "Lover",
+        "Diljit Dosanjh"
+      ]
+    ]
+  },
+  {
+    "title": "Late Night",
+    "desc": "Soft and soulful",
+    "symbol": "☾",
+    "songs": [
+      [
+        "Agar Tum Saath Ho",
+        "Alka Yagnik"
+      ],
+      [
+        "Phir Le Aya Dil",
+        "Arijit Singh"
+      ],
+      [
+        "Iktara",
+        "Kavita Seth"
+      ],
+      [
+        "Hawayein",
+        "Arijit Singh"
+      ]
+    ]
+  },
+  {
+    "title": "Retro Bollywood",
+    "desc": "Timeless favourites",
+    "symbol": "✦",
+    "songs": [
+      [
+        "Lag Ja Gale",
+        "Lata Mangeshkar"
+      ],
+      [
+        "Pal Pal Dil Ke Paas",
+        "Kishore Kumar"
+      ],
+      [
+        "Kabhi Kabhi Mere Dil Mein",
+        "Mukesh"
+      ],
+      [
+        "Chura Liya Hai Tumne Jo Dil Ko",
+        "Asha Bhosle"
+      ]
+    ]
+  },
+  {
+    "title": "Feel Good",
+    "desc": "Brighten your day",
+    "symbol": "☀",
+    "songs": [
+      [
+        "Ilahi",
+        "Arijit Singh"
+      ],
+      [
+        "Badtameez Dil",
+        "Benny Dayal"
+      ],
+      [
+        "Senorita",
+        "Farhan Akhtar"
+      ],
+      [
+        "Gallan Goodiyaan",
+        "Yashita Sharma"
+      ]
+    ]
+  }
+]

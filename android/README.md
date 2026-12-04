@@ -1,1 +1,47 @@
-# Dekhopur native mobile preview\nNative Android Views, RecyclerView, Glide and Media3. No WebView. Uses production .ci domain, session cookies in memory, login and compact catalogue. Direct HTTPS MP4/HLS only; embedded providers, profiles, persistent sessions, episode selection, themes and TV are not yet implemented. Build and device testing pending.\n
+# Dekhopur for Android
+
+Native Android Views, RecyclerView, Glide and Media3. The app uses the existing Dekhopur Cloudflare Worker at `https://dekhopur.us.ci`. The app package includes the Dekhopur identity and native motion and relies on the same backend catalogue, accounts, family profiles, music providers, and owner permissions as the website.
+
+## Build and install
+
+Use JDK 17 and Android SDK Platform 35 with Build Tools 35.0.0. Install `platform-tools` if you want to use `adb`. Android Studio can open the `android/` folder directly.
+
+From the repository root:
+
+```bash
+git switch dekhopur-android
+cd android
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+On Windows, use `gradlew.bat`. The minimum supported Android version is Android 6.0 (API 23). This command produces a debug-signed APK for direct installation. For distribution, use Android Studio's **Generate Signed App Bundle or APK** with an owner-controlled release keystore. Keep the keystore and its credentials outside the repository.
+
+GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output.
+
+## Production contracts
+
+| Feature | Worker endpoints used by Android |
+| --- | --- |
+| Accounts and profiles | `login`, `register`, `owner`, `me`, `logout`, `family-profiles`, `family-select`, `add-profile`, `profile` |
+| Catalogue and discovery | `titles`, `title`, `title-extras`, `home-art`, `home-discovery`, `bulk-anime`, `bulk-anime-details` |
+| Playback | `episodes`, `anime-metadata`, `anime-season`, `server-two`, `server-three`, `pokemon-journeys` |
+| Lists and progress | `mylist`, `save-title`, `home-continue`, `resume-sync` |
+| Music | `music-tracks`, `music-home-art`, `music-saavn-search`, `music-audio-search` |
+| Owner reporting and support | `owner-public-traffic`, `owner-analytics`, `support`, `support-inbox` |
+| Owner Studio | `owner-titles`, `publish`, `edit-title`, `visibility`, `delete`, `tmdb-search`, `episode-save`, `episode-delete`, `import-seasons`, `youtube-preview`, `youtube-import`, `anime-import`, `movie-import`, `hollywood-import`, `franchise-movies`, `catalogue-expansion-status`, `catalogue-expansion-run`, `provider-get`, `provider-save`, `server3-config-get`, `server3-config-save`, `music-add` |
+
+Dekhopur's session and profile cookies are encrypted using Android Keystore and scoped to the Dekhopur HTTPS origin. Media requests may use those cookies only at that origin. Passwords, upstream API keys and Cloudflare tokens are absent from the app configuration.
+
+## Playback coverage
+
+- Direct HTTPS HLS, DASH, MP4 and WebM play through Media3. Audio and subtitle menus expose tracks supplied by the current stream. The player gives supported standalone WebVTT, SRT and TTML subtitles to Media3 when the backend supplies them.
+- An official YouTube title or Hindi Pokémon Journeys episode opens its official link. A Server 2 source explicitly authorized by the Worker can also open its provider externally when it has no direct media URL.
+- Website-only embedded players and provider-only SUB/DUB mappings have no native playback contract in the Worker. They require a direct authorized stream or a supported native provider integration before they can play in the app. Availability is shown in the server picker.
+- Bulk anime entries are catalogue listings. Playback is offered when the Worker maps an entry to a published Dekhopur title. The Worker enforces provider availability, report limits, and owner operation permissions.
+
+## Verification scope
+
+The build checks cover the API request origin, cookie persistence and origin isolation, logout, redirect handling, search and category classification, playback URL validation, and profile-scoped progress merging. Public HTTP checks covered the landing, login and support pages plus the authentication gates for private endpoints.
+
+Authenticated production sessions, owner writes, title playback across providers, and visual parity on a physical Android device require a test device and authorized test access. The Worker source was inspected read-only. Studio is built against the underlying owner endpoints because the deployed `/studio` route has no active HTML implementation.

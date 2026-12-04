@@ -1,0 +1,42 @@
+{
+  "tmdb-tv-127532": {
+    "url": "https://images.hdqwalls.com/wallpapers/sung-jin-woo-solo-leveling-8y.jpg",
+    "pos": "50% 45%",
+    "fallback": "https://image.tmdb.org/t/p/w780/9ehJKIH2nNmyAgz7ZZEq9TayQDD.jpg",
+    "fallbackPos": "50% 0%",
+    "previous": "https://img.uhdpaper.com/wallpaper/solo-leveling-jinwoo-igris-shadow-257%405%40e-pc-hd.jpg",
+    "previousPos": "50% 40%"
+  },
+  "tmdb-tv-85937": {
+    "url": "https://images.hdqwalls.com/wallpapers/tanjiro-kamado-demon-slayer-4k-kt.jpg",
+    "pos": "50% 45%",
+    "fallback": "https://image.tmdb.org/t/p/w1280/nTvM4mhqNlHIvUkI1gVnW6XP7GG.jpg",
+    "fallbackPos": "50% 50%",
+    "previous": "https://images.hdqwalls.com/wallpapers/tanjiro-kamado-demon-slayer-ot.jpg",
+    "previousPos": "50% 45%"
+  },
+  "tmdb-tv-1429": {
+    "url": "https://images.hdqwalls.com/wallpapers/attack-on-titans-shingeki-no-kyojin-os.jpg",
+    "pos": "50% 45%",
+    "fallback": "https://image.tmdb.org/t/p/w1280/rqbCbjB19amtOtFQbb3K2lgm2zv.jpg",
+    "fallbackPos": "76% 50%",
+    "previous": "https://animesweet.com/img/2020/the-giants-attack-let8217s-relive-the-most-shocking-moments-of-the-anime-together.jpg",
+    "previousPos": "50% 50%"
+  },
+  "tmdb-tv-37854": {
+    "url": "https://images.hdqwalls.com/wallpapers/luffy-onepiece-92.jpg",
+    "pos": "50% 45%",
+    "fallback": "https://image.tmdb.org/t/p/w780/hiKjfJgXuuUI21qiaH5y8pCGRrF.jpg",
+    "fallbackPos": "50% 15%",
+    "previous": "https://i.pinimg.com/originals/9e/7d/2c/9e7d2c5506ab7a11cb521261f9b3be9a.jpg",
+    "previousPos": "50% 45%"
+  },
+  "tmdb-tv-31910": {
+    "url": "https://images.hdqwalls.com/wallpapers/naruto-x-sasuke-qu.jpg",
+    "pos": "50% 45%",
+    "fallback": "https://image.tmdb.org/t/p/w1280/z0YhJvomqedHF85bplUJEotkN5l.jpg",
+    "fallbackPos": "50% 50%",
+    "previous": "https://cmsapi-frontend.naruto-official.com/site/api/naruto/Image/get?path=%2Fnaruto%2Fen%2Fnews%2F2024%2F01%2F31%2FuiJ7FI21Q3sNbZVX%2F2_%E3%83%8A%E3%83%AB%E3%83%88%E3%82%B5%E3%82%B9%E3%82%B1_%E9%9D%92%E5%B9%B4%EF%BC%88PNG%EF%BC%89.png",
+    "previousPos": "50% 45%"
+  }
+}
