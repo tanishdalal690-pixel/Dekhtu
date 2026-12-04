@@ -1,9 +1,16 @@
 package cu.us.dekhopur;
 
+import android.content.ContentResolver;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.drawable.Animatable;
+import android.graphics.drawable.AnimatedImageDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
@@ -16,9 +23,7 @@ import androidx.annotation.OptIn;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
-import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
@@ -31,8 +36,6 @@ import static cu.us.dekhopur.Design.WRAP;
 final class DoomMode {
     private static final float[] RING_RADII = {1, .94f, .84f, .64f};
     private static final long DOOMSDAY = 1797445800000L;
-    private static final String ART = "https://raw.githubusercontent.com/tanishdalal690-pixel/dekhopur-doom-assets/main/";
-    private static final String ROOTS = "https://github.com/tanishdalal690-pixel/dekhopur-doom-assets/releases/download/v3/";
     private final MainActivity app;
     private final Design ui;
     private ExoPlayer intro;
@@ -57,7 +60,7 @@ final class DoomMode {
         scene.setBackgroundColor(Color.BLACK);
         video = new PlayerView(app);
         video.setUseController(false);
-        boolean landscape = app.getResources().getConfiguration().screenWidthDp >= 720;
+        boolean landscape = app.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         video.setResizeMode(landscape ? AspectRatioFrameLayout.RESIZE_MODE_FIT : AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
         scene.addView(video, ui.frame(MATCH, MATCH, Gravity.FILL));
         TextView skip = ui.button("Tap to skip", onward);
@@ -66,8 +69,7 @@ final class DoomMode {
         skipPosition.rightMargin = ui.dp(18);
         scene.addView(skip, skipPosition);
         app.setBody(scene);
-        intro = new ExoPlayer.Builder(app)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new OkHttpDataSource.Factory(app.api.media))).build();
+        intro = new ExoPlayer.Builder(app).build();
         intro.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true);
         video.setPlayer(intro);
         intro.addListener(new Player.Listener() {
@@ -78,7 +80,9 @@ final class DoomMode {
                 app.main.post(onward);
             }
         });
-        intro.setMediaItem(MediaItem.fromUri(ART + (landscape ? "VID-20261203-WA0034.mp4" : "VID-20261203-WA0033.mp4")));
+        int asset = landscape ? R.raw.doom_intro_landscape : R.raw.doom_intro_portrait;
+        intro.setMediaItem(MediaItem.fromUri(Uri.parse(
+                ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + app.getPackageName() + "/" + asset)));
         intro.prepare();
         intro.play();
         timeout = onward;
@@ -147,23 +151,58 @@ final class DoomMode {
         ImageView movie = ui.image(8);
         movie.setScaleType(ImageView.ScaleType.FIT_CENTER);
         frame.addView(movie, ui.frame(MATCH, MATCH, Gravity.FILL));
-        com.bumptech.glide.Glide.with(movie).load(ART + "IMG_20261203_102120.jpg").fitCenter().into(movie);
+        com.bumptech.glide.Glide.with(movie).load(R.drawable.doom_doomsday).fitCenter().into(movie);
         ImageView roots = ui.image(0);
         roots.setBackground(null);
         roots.setScaleType(ImageView.ScaleType.FIT_CENTER);
         frame.addView(roots, ui.frame(MATCH, MATCH, Gravity.FILL));
-        com.bumptech.glide.Glide.with(roots).load(ROOTS + "dekhopur_roots_lock_final_3840x1466.webp").fitCenter().into(roots);
-        teaser.addView(frame, new LinearLayout.LayoutParams(MATCH, ui.dp(142)));
+        com.bumptech.glide.Glide.with(roots).load(R.drawable.doom_roots_final).fitCenter().into(roots);
+        if (Build.VERSION.SDK_INT >= 28 && ui.motion()) animateRoots(roots);
+        int posterHeight = Math.max(110, Math.min(300,
+                (app.getResources().getConfiguration().screenWidthDp - 30) * 584 / 1530));
+        teaser.addView(frame, new LinearLayout.LayoutParams(MATCH, ui.dp(posterHeight)));
         ui.add(teaser, ui.eyebrow("SEALED BY DOOM • COMING SOON"), 5);
+        TextView sealMessage = ui.text("", 12, 0xffa5d7b3, false);
+        sealMessage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        sealMessage.setVisibility(View.GONE);
+        ui.add(teaser, sealMessage, 4);
         teaser.setContentDescription("Avengers: Doomsday. Sealed by Doom.");
         teaser.setOnClickListener(view -> {
             if (ui.motion()) frame.animate().scaleX(.98f).scaleY(.98f).setDuration(140)
                     .withEndAction(() -> frame.animate().scaleX(1).scaleY(1).setDuration(240).start()).start();
-            app.alert("Avengers: Doomsday", System.currentTimeMillis() < DOOMSDAY
-                    ? "Sealed by Doom. The countdown is still running." : "Doomsday has arrived. Check the catalogue for availability.");
+            if (roots.getDrawable() instanceof Animatable) {
+                Animatable growing = (Animatable) roots.getDrawable();
+                growing.stop();
+                growing.start();
+            }
+            sealMessage.setText(System.currentTimeMillis() < DOOMSDAY
+                    ? "Your time has not yet come. " + countdown()
+                    : "Doomsday has arrived. Check the catalogue for availability.");
+            sealMessage.setVisibility(View.VISIBLE);
         });
         teaser.setFocusable(true);
         addMargins(feed, teaser, 10);
+    }
+
+    @androidx.annotation.RequiresApi(28)
+    private void animateRoots(ImageView image) {
+        int width = Math.min(1920, app.getResources().getDisplayMetrics().widthPixels);
+        app.fetch(() -> ImageDecoder.decodeDrawable(
+                ImageDecoder.createSource(app.getResources(), R.drawable.doom_roots_animation),
+                (decoder, info, source) -> decoder.setTargetSize(width, Math.max(1, width * 733 / 1920))), drawable -> {
+            if (!image.isAttachedToWindow()) return;
+            com.bumptech.glide.Glide.with(image).clear(image);
+            image.setImageDrawable(drawable);
+            if (drawable instanceof AnimatedImageDrawable) {
+                AnimatedImageDrawable animation = (AnimatedImageDrawable) drawable;
+                animation.setRepeatCount(0);
+                animation.start();
+                image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    @Override public void onViewAttachedToWindow(View view) {}
+                    @Override public void onViewDetachedFromWindow(View view) { animation.stop(); }
+                });
+            }
+        }, ignored -> {});
     }
 
     private void addMargins(LinearLayout parent, View view, int top) {
@@ -177,6 +216,42 @@ final class DoomMode {
         if (left == 0) return "DOOMSDAY HAS ARRIVED";
         return String.format(Locale.ROOT, "%02dD : %02dH : %02dM : %02dS",
                 left / 86400, left / 3600 % 24, left / 60 % 60, left % 60);
+    }
+
+    void addAmbient(FrameLayout parent) {
+        View spells = new View(app) {
+            final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Path shard = new Path();
+
+            @Override protected void onDraw(Canvas canvas) {
+                double seconds = SystemClock.uptimeMillis() / 1000.0;
+                for (int index = 0; index < 5; index++) {
+                    float fraction = (float) ((seconds * (.035 + index * .006) + index * .23) % 1);
+                    float x = getWidth() * (index % 2 == 0 ? .07f : .94f)
+                            + ui.dp(18) * (float) Math.sin(seconds + index);
+                    float y = getHeight() * (1 - fraction);
+                    int alpha = (int) ((index < 3 ? 48 : 82) * Math.sin(fraction * Math.PI));
+                    glow.setColor(0xff8cebaa);
+                    glow.setAlpha(alpha);
+                    float size = ui.dp(index < 3 ? 5 : 2);
+                    shard.rewind();
+                    shard.moveTo(x, y - size);
+                    shard.lineTo(x + size / 2, y);
+                    shard.lineTo(x, y + size);
+                    shard.lineTo(x - size / 2, y);
+                    shard.close();
+                    canvas.drawPath(shard, glow);
+                }
+                if (isShown() && hasWindowFocus()) postInvalidateDelayed(48);
+            }
+
+            @Override public void onWindowFocusChanged(boolean focused) {
+                super.onWindowFocusChanged(focused);
+                if (focused) invalidate();
+            }
+        };
+        spells.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        parent.addView(spells, ui.frame(MATCH, MATCH, Gravity.FILL));
     }
 
     void pause() { if (intro != null) intro.pause(); }

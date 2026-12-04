@@ -107,6 +107,9 @@ public final class MainActivity extends Activity {
         body = new FrameLayout(this);
         layout.addView(body, new LinearLayout.LayoutParams(MATCH, 0, 1));
         viewport.addView(layout, new FrameLayout.LayoutParams(MATCH, MATCH));
+        if (ui.doom && ui.motion() && !name.equals("intro") && !name.equals("doom-seal")) {
+            doom.addAmbient(viewport);
+        }
         getWindow().setStatusBarColor(ui.background());
         getWindow().setNavigationBarColor(ui.background());
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -149,7 +152,7 @@ public final class MainActivity extends Activity {
         header.addView(logo, new LinearLayout.LayoutParams(ui.dp(32), ui.dp(32)));
         header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         if (isOwner()) header.addView(toolIcon(R.drawable.ic_studio, "Owner console", owner::menu));
-        header.addView(toolIcon(R.drawable.ic_doom, ui.doom ? "Exit Doom" : "Enter Doom", this::toggleDoom));
+        header.addView(doomSwitch());
         TextView profile = account.avatar(identity, 32);
         profile.setContentDescription("Profiles and My List");
         profile.setOnClickListener(view -> account.menu());
@@ -180,6 +183,24 @@ public final class MainActivity extends Activity {
         target.setFocusable(true);
         target.setOnClickListener(view -> action.run());
         return target;
+    }
+
+    private View doomSwitch() {
+        LinearLayout control = ui.row();
+        ui.pad(control, 7, 4, 8, 4);
+        control.setBackground(ui.gradient(0xff18231c, 0xff102219, 8, 0xff557e65));
+        control.addView(ui.icon(R.drawable.ic_doom, 0xffa5d7b3),
+                new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
+        LinearLayout labels = ui.column();
+        ui.pad(labels, 4, 0, 0, 0);
+        ui.add(labels, ui.text(ui.doom ? "EXIT DOOM" : "ENTER DOOM", 10, 0xffd8e6dc, true), 0);
+        ui.add(labels, ui.text(ui.doom ? "MODE ACTIVE" : "TAKEOVER", 7, 0xff98b6a2, true), 2);
+        control.addView(labels);
+        control.setContentDescription(ui.doom ? "Exit Doom" : "Enter Doom");
+        control.setFocusable(true);
+        control.setOnClickListener(view -> toggleDoom());
+        control.setLayoutParams(new LinearLayout.LayoutParams(WRAP, ui.dp(48)));
+        return control;
     }
 
     private void addNav(LinearLayout nav, String title, boolean active, int icon, Runnable action) {

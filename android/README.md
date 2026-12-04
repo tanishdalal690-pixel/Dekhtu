@@ -17,7 +17,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 On Windows, use `gradlew.bat`. The minimum supported Android version is Android 6.0 (API 23). This command produces a debug-signed APK for direct installation. For distribution, use Android Studio's **Generate Signed App Bundle or APK** with an owner-controlled release keystore. Keep the keystore and its credentials outside the repository.
 
-GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output.
+GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output. **Dekhopur-Android-device-results** contains the emulator smoke test for family profile selection and Doom Mode. The test supplies its own account and catalogue fixtures.
 
 ## Production contracts
 
@@ -33,6 +33,10 @@ GitHub Actions runs these checks on Android branch updates and publishes **Dekho
 
 Dekhopur's session and profile cookies are encrypted using Android Keystore and scoped to the Dekhopur HTTPS origin. Media requests may use those cookies only at that origin. Passwords, upstream API keys and Cloudflare tokens are absent from the app configuration.
 
+## Age of Doom
+
+Tap **Enter Doom** in the header. The APK bundles the official portrait and landscape intros, the Avengers: Doomsday poster, and the animated roots lock. The event banner and countdown are on Home. On Android 9 and later, the lock plays the original animated WebP. Older devices and reduced-motion mode show the bundled still. **Exit Doom** restores the standard theme, and the app remembers your selection across restarts.
+
 ## Playback coverage
 
 - Direct HTTPS HLS, DASH, MP4 and WebM play through Media3. Audio and subtitle menus expose tracks supplied by the current stream. The player gives supported standalone WebVTT, SRT and TTML subtitles to Media3 when the backend supplies them.
@@ -44,4 +48,4 @@ Dekhopur's session and profile cookies are encrypted using Android Keystore and 
 
 The build checks cover the API request origin, cookie persistence and origin isolation, logout, redirect handling, search and category classification, playback URL validation, and profile-scoped progress merging. Public HTTP checks covered the landing, login and support pages plus the authentication gates for private endpoints.
 
-Authenticated production sessions, owner writes, title playback across providers, and visual parity on a physical Android device require a test device and authorized test access. The Worker source was inspected read-only. Studio is built against the underlying owner endpoints because the deployed `/studio` route has no active HTML implementation.
+Authenticated production sessions, owner writes, provider playback and visual parity on a physical Android device require authorized test access. The Worker source was inspected read-only. Studio is built against the underlying owner endpoints because the deployed `/studio` route has no active HTML implementation.

@@ -48,9 +48,13 @@ final class DekhopurApi {
     }
 
     DekhopurApi(HttpUrl base, Store store) {
+        this(base, store, new OkHttpClient.Builder());
+    }
+
+    DekhopurApi(HttpUrl base, Store store, OkHttpClient.Builder transport) {
         this.base = base;
         session = new SessionCookies(base, store);
-        client = new OkHttpClient.Builder()
+        client = transport
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(18, TimeUnit.SECONDS)
                 .callTimeout(55, TimeUnit.SECONDS)
