@@ -245,7 +245,7 @@ final class Design {
         if (!fallback.isEmpty() && !fallback.equals(source)) {
             request.error(glide.load(fallback).override(dp(width), dp(height)).centerCrop());
         }
-        if (motion()) request.transition(DrawableTransitionOptions.withCrossFade(175));
+        if (motion()) request = request.transition(DrawableTransitionOptions.withCrossFade(175));
         request.into(view);
     }
 

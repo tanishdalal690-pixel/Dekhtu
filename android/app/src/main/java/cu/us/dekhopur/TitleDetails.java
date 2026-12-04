@@ -38,6 +38,7 @@ final class TitleDetails {
     private TextView status;
     private LinearLayout extras;
     private boolean saved;
+    private boolean listChanged;
 
     static void show(MainActivity app, JSONObject item, Runnable back) {
         new TitleDetails(app, item, back).show();
@@ -109,6 +110,10 @@ final class TitleDetails {
         }), 12);
         ui.add(card, body, 0);
         dialog.setContentView(ui.scroll(card));
+        int page = app.generation;
+        dialog.setOnDismissListener(ignored -> {
+            if (listChanged && page == app.generation && app.current.equals("saved")) app.catalogue.saved(false);
+        });
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
@@ -167,6 +172,7 @@ final class TitleDetails {
         app.change(() -> app.api.post("save-title", Json.object("id", id(title), "remove", remove)), result -> {
             if (!dialog.isShowing()) return;
             saved = !remove;
+            listChanged = true;
             save.setText(saved ? "✓ My List" : "+ My List");
             save.setEnabled(true);
             status.setText(saved ? "Added to My List." : "Removed from My List.");

@@ -29,6 +29,7 @@ import static cu.us.dekhopur.Design.WRAP;
 
 @OptIn(markerClass = UnstableApi.class)
 final class DoomMode {
+    private static final float[] RING_RADII = {1, .94f, .84f, .64f};
     private static final long DOOMSDAY = 1797445800000L;
     private static final String ART = "https://raw.githubusercontent.com/tanishdalal690-pixel/dekhopur-doom-assets/main/";
     private static final String ROOTS = "https://github.com/tanishdalal690-pixel/dekhopur-doom-assets/releases/download/v3/";
@@ -211,7 +212,7 @@ final class DoomMode {
             paint.setStyle(Paint.Style.STROKE);
             paint.setColor(large ? 0x9d9deab9 : 0x508dce9e);
             paint.setStrokeWidth(ui.dp(1));
-            for (float multiplier : new float[]{1, .94f, .84f, .64f}) {
+            for (float multiplier : RING_RADII) {
                 canvas.drawCircle(0, 0, radius * multiplier, paint);
             }
             for (int tick = 0; tick < 48; tick++) {
