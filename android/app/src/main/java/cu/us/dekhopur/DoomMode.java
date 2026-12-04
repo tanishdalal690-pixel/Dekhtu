@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.ImageDecoder;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.net.Uri;
@@ -165,7 +166,6 @@ final class DoomMode {
         TextView sealMessage = ui.text("", 12, 0xffa5d7b3, false);
         sealMessage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sealMessage.setVisibility(View.GONE);
-        ui.add(teaser, sealMessage, 4);
         teaser.setContentDescription("Avengers: Doomsday. Sealed by Doom.");
         teaser.setOnClickListener(view -> {
             if (ui.motion()) frame.animate().scaleX(.98f).scaleY(.98f).setDuration(140)
@@ -179,9 +179,14 @@ final class DoomMode {
                     ? "Your time has not yet come. " + countdown()
                     : "Doomsday has arrived. Check the catalogue for availability.");
             sealMessage.setVisibility(View.VISIBLE);
+            sealMessage.post(() -> sealMessage.requestRectangleOnScreen(
+                    new Rect(0, 0, sealMessage.getWidth(), Math.max(sealMessage.getHeight(), ui.dp(20)))));
         });
         teaser.setFocusable(true);
-        addMargins(feed, teaser, 10);
+        LinearLayout feature = ui.column();
+        ui.add(feature, teaser, 0);
+        ui.add(feature, sealMessage, 4);
+        addMargins(feed, feature, 10);
     }
 
     @androidx.annotation.RequiresApi(28)

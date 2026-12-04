@@ -14,6 +14,9 @@ import androidx.test.uiautomator.Until;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
@@ -26,7 +29,6 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
@@ -97,7 +99,16 @@ public class DoomProfileSmokeTest {
 
     private static UiObject2 get(UiDevice device, BySelector selector) {
         UiObject2 result = device.wait(Until.findObject(selector), 12_000);
-        assertNotNull("Missing UI element " + selector, result);
+        if (result == null) {
+            ByteArrayOutputStream hierarchy = new ByteArrayOutputStream();
+            try {
+                device.dumpWindowHierarchy(hierarchy);
+                throw new AssertionError("Missing UI element " + selector + "\n"
+                        + new String(hierarchy.toByteArray(), StandardCharsets.UTF_8));
+            } catch (IOException unavailable) {
+                throw new AssertionError("Missing UI element " + selector, unavailable);
+            }
+        }
         return result;
     }
 }
