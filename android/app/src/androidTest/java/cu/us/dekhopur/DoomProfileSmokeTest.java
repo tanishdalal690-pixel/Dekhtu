@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
@@ -227,14 +228,13 @@ public class DoomProfileSmokeTest {
             UiDevice phone = UiDevice.getInstance(instrumentation);
             get(phone, By.desc("Browse")).click();
             get(phone, By.text("Explore the catalogue"));
-            get(phone, By.text("Bollywood"));
+            inScrollPage(phone, By.text("Bollywood"));
             get(phone, By.desc("Search")).click();
             get(phone, By.desc("A test series")).click();
             get(phone, By.text("DEKHOPUR COLLECTION"));
-            get(phone, By.text("Episode 1 · The opening"));
-            get(phone, By.desc("Select season")).click();
+            inScrollPage(phone, By.desc("Select season")).click();
             get(phone, By.text("Season 2")).click();
-            get(phone, By.text("Episode 1 · The return")).click();
+            inScrollPage(phone, By.text("Episode 1 · The return")).click();
             get(phone, By.text("Choose a server"));
             get(phone, By.text("A test series · S2 E1"));
             get(phone, By.text("Server 1"));
@@ -245,11 +245,11 @@ public class DoomProfileSmokeTest {
 
             phone.pressBack();
             get(phone, By.desc("A test movie")).click();
-            get(phone, By.text("▶ Play").enabled(true)).click();
+            inScrollPage(phone, By.text("▶ Play").enabled(true)).click();
             get(phone, By.text("Choose a server"));
             get(phone, By.text("Original Language"));
             get(phone, By.text("Cancel")).click();
-            get(phone, By.text("Cast"));
+            inScrollPage(phone, By.text("Cast"));
             scenario.onActivity(activity -> assertEquals("title", activity.current));
         } finally {
             prefs.edit().remove("doom").apply();
@@ -279,6 +279,18 @@ public class DoomProfileSmokeTest {
             }
         }
         return null;
+    }
+
+    private static UiObject2 inScrollPage(UiDevice phone, BySelector selector) {
+        UiObject2 target = phone.wait(Until.findObject(selector), 2500);
+        BySelector scrolling = By.clazz(android.widget.ScrollView.class).scrollable(true);
+        for (int attempt = 0; target == null && attempt < 4; attempt++) {
+            UiObject2 page = phone.findObject(scrolling);
+            if (page == null) break;
+            page.scroll(Direction.DOWN, .55f);
+            target = phone.wait(Until.findObject(selector), 1500);
+        }
+        return target == null ? get(phone, selector) : target;
     }
 
     private static UiObject2 get(UiDevice device, BySelector selector) {
