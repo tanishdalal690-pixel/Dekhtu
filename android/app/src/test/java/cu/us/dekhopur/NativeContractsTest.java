@@ -62,6 +62,25 @@ public class NativeContractsTest {
         assertEquals("https://www.youtube.com/watch?v=aBCDEF12345", MediaLinks.officialYouTube("aBCDEF12345"));
     }
 
+    @Test public void websitePlaybackUsesDekhopurRoutesAndPreservesTheEpisode() {
+        assertEquals("https://dekhopur.us.ci/watch/series?id=tmdb-tv-700001&season=2&episode=1",
+                MediaLinks.websiteSeriesPlayer("tmdb-tv-700001", 2, 1));
+        assertEquals("https://dekhopur.us.ci/title?id=tmdb-tv-700001&season=2&episode=1&resume=1&mode=primary#episodes",
+                MediaLinks.websiteServerPicker("tmdb-tv-700001", 2, 1));
+        assertEquals("https://dekhopur.us.ci/title?id=tmdb-tv-700001&season=2#episodes",
+                MediaLinks.websiteSeriesPage("tmdb-tv-700001", 2));
+        assertEquals("https://dekhopur.us.ci/title?id=tmdb-movie-700002&play=1#player",
+                MediaLinks.websiteServerPicker("tmdb-movie-700002", 0, 0));
+        assertEquals("https://dekhopur.us.ci/watch/movie?id=tmdb-movie-700002",
+                MediaLinks.websiteMoviePlayer("tmdb-movie-700002"));
+        assertEquals("https://dekhopur.us.ci/watch/endgame", MediaLinks.websiteMoviePlayer("tmdb-movie-299534"));
+        assertEquals("", MediaLinks.websiteSeriesPlayer("tmdb-tv-700001", 0, 1));
+        assertEquals("", MediaLinks.websiteSeriesPlayer("tmdb-tv-700001", 2, 10_001));
+        assertEquals("", MediaLinks.websiteServerPicker("tmdb-tv-700001&url=https://example.com", 2, 1));
+        assertEquals("", MediaLinks.websiteSeriesPage("../login", 2));
+        assertEquals("", MediaLinks.websiteMoviePlayer("tmdb-tv-700001"));
+    }
+
     @Test public void progressIsScopedAndMostRecentEpisodeKeepsItsPoster() {
         assertNotEquals(PlaybackProgress.scope(Json.object("username", "viewer", "profile_id", "a")),
                 PlaybackProgress.scope(Json.object("username", "viewer", "profile_id", "b")));

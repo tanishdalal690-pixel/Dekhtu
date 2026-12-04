@@ -70,16 +70,23 @@ final class PlaybackServers {
         }
 
         JSONObject primary = episodic ? episode : title;
+        String key = id(title);
+        String websitePicker = MediaLinks.websiteServerPicker(key, season, number);
         if (tmdb) {
-            new Option(card, "Server 1", "All Languages · 1080p · Website only", true);
-            Option server = new Option(card, "Server 2", "Original Language · Contains Ads", false);
-            boolean configured = addPublished(server, primary);
-            if (!configured && episodic) checkEpisodeServer(server, "Original Language");
-            else if (!configured) server.unavailable("Original Language · Contains Ads · Website only");
+            Option first = new Option(card, "Server 1", "All Languages · 1080p", true);
+            first.offerWebsite(websitePicker, "All Languages · 1080p · Open in browser", "primary");
+            Option second = new Option(card, "Server 2", "Original Language · Contains Ads", false);
+            if (!addPublished(second, primary)) {
+                String player = episodic ? MediaLinks.websiteSeriesPlayer(key, season, number)
+                        : MediaLinks.websiteMoviePlayer(key);
+                second.offerWebsite(player, "Original Language · Contains Ads · Open in browser", "nexstream");
+                if (episodic) checkEpisodeServer(second, "Original Language");
+            }
         } else {
-            Option server = new Option(card, "Server 1", "Original Language", true);
-            if (!addPublished(server, primary)) server.unavailable(primary.optBoolean("embed")
-                    ? "Original Language · Website only" : "Original Language · Unavailable");
+            Option first = new Option(card, "Server 1", "Original Language", true);
+            if (!addPublished(first, primary)) {
+                first.offerWebsite(websitePicker, "Original Language · Open in browser", "primary");
+            }
             if (episodic) {
                 Option alternate = new Option(card, "Server 2", "SUB / DUB · Checking availability…", false);
                 checkEpisodeServer(alternate, "SUB / DUB");
@@ -131,18 +138,20 @@ final class PlaybackServers {
     }
 
     private void check(Option option, String route, String mode, String label, String... query) {
-        option.unavailable(label + " · Checking availability…");
+        if (!option.button.isEnabled()) option.unavailable(label + " · Checking availability…");
         app.fetch(() -> Json.asObject(app.api.get(route, query)), row -> {
             if (!dialog.isShowing()) return;
             String url = Json.str(row, "url");
             if (!row.optBoolean("available") || MediaLinks.https(url) == null) {
-                option.unavailable(label + " · Unavailable");
+                if (!option.button.isEnabled()) option.unavailable(label + " · Unavailable");
                 return;
             }
             boolean external = MediaLinks.videoMime(url).isEmpty();
             option.enable(new Source(option.name, external ? label + " · Opens external provider" : label,
                     url, external, mode, row));
-        }, error -> option.unavailable(label + " · Unavailable"));
+        }, error -> {
+            if (dialog.isShowing() && !option.button.isEnabled()) option.unavailable(label + " · Unavailable");
+        });
     }
 
     private final class Option {
@@ -173,6 +182,11 @@ final class PlaybackServers {
             button.setContentDescription(name + " · " + note);
             button.setEnabled(false);
             button.setAlpha(.61f);
+        }
+
+        void offerWebsite(String url, String note, String mode) {
+            if (url.isEmpty()) unavailable("Unavailable");
+            else enable(new Source(name, note, url, true, mode, new JSONObject()));
         }
 
         void enable(Source source) {

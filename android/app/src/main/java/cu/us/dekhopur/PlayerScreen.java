@@ -397,7 +397,11 @@ final class PlayerScreen {
         PlaybackProgress.remember(app, profile, item, episode, position, source.mode(), true, true);
     }
 
-    private boolean openExternal(String url) {
+    boolean openExternal(String url) {
+        if (MediaLinks.https(url) == null) {
+            app.toast("There’s no website link for this title.");
+            return false;
+        }
         try {
             app.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));
             return true;

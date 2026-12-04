@@ -203,7 +203,12 @@ final class TitleDetails {
         loadingEpisodes = true;
         episodePanel.setVisibility(View.VISIBLE);
         episodePanel.removeAllViews();
-        ui.add(episodePanel, ui.heading("Episodes", 21), 18);
+        LinearLayout episodeHeader = ui.row();
+        episodeHeader.addView(ui.heading("Episodes", 21), new LinearLayout.LayoutParams(0, WRAP, 1));
+        TextView website = ui.action("Open series page ↗", ui.accent(), 0, 8,
+                () -> app.player.openExternal(MediaLinks.websiteSeriesPage(id(title), displayedSeason)));
+        episodeHeader.addView(website);
+        ui.add(episodePanel, episodeHeader, 12);
         TextView loading = ui.paragraph("Loading episodes…");
         ui.add(episodePanel, loading, 12);
         String key = id(title);

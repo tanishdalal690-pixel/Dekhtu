@@ -1,6 +1,9 @@
 package cu.us.dekhopur;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.os.Build;
 import android.os.SystemClock;
@@ -208,10 +211,12 @@ public class DoomProfileSmokeTest {
                     int season = "2".equals(request.url().queryParameter("season")) ? 2 : 1;
                     yield new JSONArray().put(Json.object("season", season, "episode", 1,
                             "name", season == 1 ? "The opening" : "The return",
-                            "video_url", "https://example.invalid/episode.mp4")).toString();
+                            "video_url", season == 1 ? "https://example.invalid/episode.mp4" : "",
+                            "embed", season == 2)).toString();
                 }
                 case "/api/episodes", "/api/home-continue", "/api/mylist" -> "[]";
-                case "/api/home-art", "/api/home-discovery", "/api/bulk-anime", "/api/server-two" -> "{}";
+                case "/api/home-art", "/api/home-discovery", "/api/bulk-anime", "/api/resume-sync" -> "{}";
+                case "/api/server-two" -> "{\"available\":false}";
                 default -> throw new IOException("Unexpected test route " + request.url().encodedPath());
             };
             return reply.body(ResponseBody.create(body, MediaType.get("application/json"))).build();
@@ -242,13 +247,23 @@ public class DoomProfileSmokeTest {
             get(phone, By.text("DEKHOPUR COLLECTION"));
             inScrollPage(phone, By.desc("Select season")).click();
             get(phone, By.text("Season 2")).click();
+            openAndCheckWebsite(instrumentation, inScrollPage(phone, By.text("Open series page ↗")),
+                    "https://dekhopur.us.ci/title?id=tmdb-tv-700001&season=2#episodes");
             inScrollPage(phone, By.desc("Episode 1 · The return")).click();
             get(phone, By.text("Choose a server"));
             get(phone, By.text("A test series · S2 E1"));
-            get(phone, By.descStartsWith("Server 1 · "));
-            get(phone, By.descStartsWith("Server 2 · "));
+            get(phone, By.descStartsWith("Server 1 · ").enabled(true));
+            get(phone, By.descStartsWith("Server 2 · ").enabled(true));
             get(phone, By.text("Cancel")).click();
             get(phone, By.desc("Episode 1 · The return"));
+            if (Build.VERSION.SDK_INT >= 26) {
+                inScrollPage(phone, By.desc("Episode 1 · The return")).click();
+                openAndCheckWebsite(instrumentation, get(phone, By.descStartsWith("Server 1 · ").enabled(true)),
+                        "https://dekhopur.us.ci/title?id=tmdb-tv-700001&season=2&episode=1&resume=1&mode=primary#episodes");
+                inScrollPage(phone, By.desc("Episode 1 · The return")).click();
+                openAndCheckWebsite(instrumentation, get(phone, By.descStartsWith("Server 2 · ").enabled(true)),
+                        "https://dekhopur.us.ci/watch/series?id=tmdb-tv-700001&season=2&episode=1");
+            }
             scenario.onActivity(activity -> assertEquals("title", activity.current));
 
             phone.pressBack();
@@ -262,6 +277,31 @@ public class DoomProfileSmokeTest {
         } finally {
             prefs.edit().remove("doom").apply();
             app.api = original;
+        }
+    }
+
+    private static void openAndCheckWebsite(Instrumentation instrumentation, UiObject2 button, String expectedUrl) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        AtomicReference<Intent> opened = new AtomicReference<>();
+        Instrumentation.ActivityMonitor monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_VIEW.equals(intent.getAction()) || !intent.hasCategory(Intent.CATEGORY_BROWSABLE)) {
+                    return null;
+                }
+                opened.set(intent);
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+        };
+        instrumentation.addMonitor(monitor);
+        try {
+            button.click();
+            instrumentation.waitForIdleSync();
+            Intent intent = opened.get();
+            assertNotNull("The control should launch the browser", intent);
+            assertEquals(expectedUrl, intent.getDataString());
+            assertTrue("The browser intent should carry only the web address", intent.getExtras() == null);
+        } finally {
+            instrumentation.removeMonitor(monitor);
         }
     }
 

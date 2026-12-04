@@ -17,7 +17,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 On Windows, use `gradlew.bat`. The minimum supported Android version is Android 6.0 (API 23). This command produces a debug-signed APK for direct installation. For distribution, use Android Studio's **Generate Signed App Bundle or APK** with an owner-controlled release keystore. Keep the keystore and its credentials outside the repository.
 
-GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output. **Dekhopur-Android-device-results** contains the emulator tests for family profiles, Doom roots playback, tab reuse, the Browse category grid, the title page, season switching, and the server picker. The test supplies its own account and catalogue fixtures.
+GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output. **Dekhopur-Android-device-results** contains the emulator tests for family profiles, Doom roots playback, tab reuse, the Browse category grid, the title page, season switching, the server picker, and website playback handoffs. The tests supply their own account and catalogue fixtures.
 
 ## Production contracts
 
@@ -45,7 +45,7 @@ The native Browse landing page uses the website’s artwork tiles, category orde
 
 - Direct HTTPS HLS, DASH, MP4 and WebM play through Media3. Audio and subtitle menus expose tracks supplied by the current stream. The player gives supported standalone WebVTT, SRT and TTML subtitles to Media3 when the backend supplies them.
 - An official YouTube title or Hindi Pokémon Journeys episode opens its official link. A Server 2 source explicitly authorized by the Worker can also open its provider externally when it has no direct media URL.
-- The server picker shows website-only choices as unavailable when the Worker has no native playback contract. The app uses published direct streams, official YouTube links, and authorized alternate sources returned by the Worker.
+- The server picker opens Dekhopur’s original website player in the device browser for website-backed servers. The series player link carries the selected season and episode. **Open series page** opens the website’s original episode selector. Website playback uses the browser’s Dekhopur sign-in and profile. The app sends the title and episode address to the browser.
 - Bulk anime entries are catalogue listings. Playback is offered when the Worker maps an entry to a published Dekhopur title. The Worker enforces provider availability, report limits, and owner operation permissions.
 
 ## Verification scope
