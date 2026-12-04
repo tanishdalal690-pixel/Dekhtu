@@ -66,6 +66,7 @@ final class TitleDetails {
         View shade = new View(app);
         shade.setBackground(ui.vertical(0x33000000, ui.background(), 0));
         header.addView(shade, ui.frame(MATCH, MATCH, Gravity.FILL));
+        if (ui.doom) app.doom.lowerFrame(header);
         LinearLayout banner = ui.column();
         ui.pad(banner, 18, 7, 16, 13);
         ui.add(banner, ui.eyebrow("DEKHOPUR COLLECTION"), 0);
@@ -272,7 +273,10 @@ final class TitleDetails {
             LinearLayout cell = ui.column();
             ui.pad(cell, 0, 0, 8, 0);
             ImageView photo = ui.image(8);
-            cell.addView(photo, new LinearLayout.LayoutParams(MATCH, ui.dp(126)));
+            FrameLayout artwork = new FrameLayout(app);
+            artwork.addView(photo, ui.frame(MATCH, MATCH, Gravity.FILL));
+            if (ui.doom) app.doom.decoratePoster(artwork, id(item));
+            cell.addView(artwork, new LinearLayout.LayoutParams(MATCH, ui.dp(126)));
             ui.image(photo, CatalogueScreens.poster(item), CatalogueScreens.fallback(item), 88, 126);
             ui.add(cell, ui.text(CatalogueRules.title(item), 12, Design.WHITE, true), 5);
             cell.setFocusable(true);

@@ -3,10 +3,14 @@ package cu.us.dekhopur;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -81,6 +85,9 @@ final class MusicScreen {
     private Spinner source;
     private Spinner language;
     private Runnable timer;
+    private FrameLayout tab;
+    private final List<ArtworkTile> artworkTiles = new ArrayList<>();
+    private final Rect artworkVisible = new Rect();
 
     MusicScreen(MainActivity app) {
         this.app = app;
@@ -97,7 +104,14 @@ final class MusicScreen {
     }
 
     void show() {
-        app.shell("music", app.catalogue::home);
+        if (!app.tab("music", app.catalogue::home)) {
+            syncControls();
+            loadVisibleArt();
+            if (player != null) animateSeek();
+            return;
+        }
+        tab = app.body;
+        artworkTiles.clear();
         libraryLoading = false;
         LinearLayout screen = ui.column();
         LinearLayout content = ui.column();
@@ -155,6 +169,23 @@ final class MusicScreen {
         loadLibrary();
         syncControls();
         if (player != null) animateSeek();
+        ViewTreeObserver.OnScrollChangedListener scroll = this::loadVisibleArt;
+        screen.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                screen.getViewTreeObserver().addOnScrollChangedListener(scroll);
+                screen.post(MusicScreen.this::loadVisibleArt);
+            }
+            @Override public void onViewDetachedFromWindow(View view) {
+                if (screen.getViewTreeObserver().isAlive()) {
+                    screen.getViewTreeObserver().removeOnScrollChangedListener(scroll);
+                }
+            }
+        });
+        if (screen.isAttachedToWindow()) {
+            screen.getViewTreeObserver().addOnScrollChangedListener(scroll);
+            screen.post(this::loadVisibleArt);
+        }
+        screen.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> loadVisibleArt());
     }
 
     private void home() {
@@ -214,12 +245,15 @@ final class MusicScreen {
         LinearLayout tile = ui.column();
         ui.pad(tile, 10, 9, 10, 8);
         tile.setBackground(ui.gradient(ui.doom ? 0xff243e2c : color, ui.panel(), 14, Design.STROKE));
+        FrameLayout artFrame = new FrameLayout(app);
         ImageView image = ui.image(7);
-        image.setVisibility(View.GONE);
-        tile.addView(image, new LinearLayout.LayoutParams(MATCH, ui.dp(69)));
         TextView glyph = ui.heading(symbol, 28);
         glyph.setGravity(Gravity.CENTER_VERTICAL);
-        tile.addView(glyph, new LinearLayout.LayoutParams(MATCH, ui.dp(69)));
+        artFrame.addView(glyph, ui.frame(MATCH, MATCH, Gravity.FILL));
+        image.setBackground(ui.fill(android.graphics.Color.TRANSPARENT, 7));
+        artFrame.addView(image, ui.frame(MATCH, MATCH, Gravity.FILL));
+        if (ui.doom) app.doom.decorateMediaTile(artFrame);
+        tile.addView(artFrame, new LinearLayout.LayoutParams(MATCH, ui.dp(69)));
         TextView name = ui.text(title, 13, Design.WHITE, true);
         name.setMaxLines(2);
         ui.add(tile, name, 6);
@@ -229,28 +263,30 @@ final class MusicScreen {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ui.dp(133), WRAP);
         params.rightMargin = ui.dp(8);
         parent.addView(tile, params);
-        if (!key.isEmpty()) artwork(image, glyph, key);
+        if (!key.isEmpty()) artworkTiles.add(new ArtworkTile(artFrame, image, key));
     }
 
-    private void artwork(ImageView image, TextView glyph, String key) {
-        Runnable load = () -> {
-            String cached = art.get(key);
+    private void loadVisibleArt() {
+        if (!app.current.equals("music") || tab == null || !tab.isAttachedToWindow()) return;
+        for (ArtworkTile tile : artworkTiles) {
+            if (tile.requested || SystemClock.elapsedRealtime() < tile.retryAfter
+                    || !tile.frame.getGlobalVisibleRect(artworkVisible)) continue;
+            tile.requested = true;
+            String cached = art.get(tile.key);
             if (cached != null) {
-                if (!cached.isEmpty()) paintArt(image, glyph, cached);
-                return;
+                if (!cached.isEmpty()) ui.image(tile.image, cached, "", 133, 77);
+                continue;
             }
-            app.fetch(() -> Json.str(Json.asObject(app.api.get("music-home-art", "key", key)), "image"), value -> {
-                art.put(key, value);
-                if (!value.isEmpty()) paintArt(image, glyph, value);
-            }, ignored -> {});
-        };
-        load.run();
-    }
-
-    private void paintArt(ImageView image, TextView glyph, String url) {
-        image.setVisibility(View.VISIBLE);
-        glyph.setVisibility(View.GONE);
-        ui.image(image, url, "", 133, 77);
+            FrameLayout page = tab;
+            app.fetchArtwork(() -> Json.str(Json.asObject(app.api.artwork("music-home-art", "key", tile.key)), "image"),
+                    value -> {
+                        art.put(tile.key, value);
+                        if (app.retainsTab(page) && !value.isEmpty()) ui.image(tile.image, value, "", 133, 77);
+                    }, ignored -> {
+                        tile.requested = false;
+                        tile.retryAfter = SystemClock.elapsedRealtime() + 30_000;
+                    });
+        }
     }
 
     private void openMix(JSONObject mix) {
@@ -272,7 +308,7 @@ final class MusicScreen {
     private void loadLibrary() {
         if (libraryLoaded || libraryLoading) return;
         libraryLoading = true;
-        app.fetch(() -> Json.rows(app.api.get("music-tracks")), rows -> {
+        app.fetchTab(tab, () -> Json.rows(app.api.get("music-tracks")), rows -> {
             libraryLoading = false;
             libraryLoaded = true;
             library = rows;
@@ -345,7 +381,7 @@ final class MusicScreen {
             return;
         }
         if (provider == 0 || provider == 1) {
-            app.fetch(() -> {
+            app.fetchTab(tab, () -> {
                 List<JSONObject> rows = libraryLoaded ? library : Json.rows(app.api.get("music-tracks"));
                 List<JSONObject> matches = new ArrayList<>();
                 String term = CatalogueRules.normalized(name);
@@ -361,13 +397,13 @@ final class MusicScreen {
         }
         if (provider == 0 || provider == 2) {
             String language = lang == 0 ? "" : LANGUAGES[lang].toLowerCase(Locale.ROOT);
-            app.fetch(() -> Json.asObject(app.api.get("music-saavn-search", "q", name, "artist", performer, "lang", language)),
+            app.fetchTab(tab, () -> Json.asObject(app.api.get("music-saavn-search", "q", name, "artist", performer, "lang", language)),
                     payload -> complete(response, request, Json.rows(payload.optJSONArray("results")),
                             Json.rows(payload.optJSONArray("catalogue")), ""), error ->
                             complete(response, request, Collections.emptyList(), Collections.emptyList(), app.explain(error)));
         }
         if ((provider == 0 || provider == 3) && lang <= 1 && !name.startsWith("https://")) {
-            app.fetch(() -> Json.rows(Json.asObject(app.api.get("music-audio-search", "q",
+            app.fetchTab(tab, () -> Json.rows(Json.asObject(app.api.get("music-audio-search", "q",
                             (name + " " + performer).trim())).optJSONArray("results")),
                     tracks -> complete(response, request, tracks, Collections.emptyList(), ""), error ->
                             complete(response, request, Collections.emptyList(), Collections.emptyList(), app.explain(error)));
@@ -638,6 +674,7 @@ final class MusicScreen {
     void pause() { if (player != null) player.pause(); }
 
     void reset() {
+        app.invalidateTab("music");
         revision++;
         if (timer != null) app.main.removeCallbacks(timer);
         if (player != null) {
@@ -649,6 +686,20 @@ final class MusicScreen {
         libraryLoaded = false;
         libraryLoading = false;
         queue = Collections.emptyList();
+    }
+
+    private static final class ArtworkTile {
+        final View frame;
+        final ImageView image;
+        final String key;
+        boolean requested;
+        long retryAfter;
+
+        ArtworkTile(View frame, ImageView image, String key) {
+            this.frame = frame;
+            this.image = image;
+            this.key = key;
+        }
     }
 
     private static final class Search {

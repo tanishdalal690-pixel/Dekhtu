@@ -295,6 +295,7 @@ final class AccountScreens {
             }, me -> {
                 app.identity = me;
                 app.music.reset();
+                app.catalogue.clearProfileViews();
                 if (editing) new ProfileEditor(app).show();
                 else app.catalogue.home();
             }, error -> {

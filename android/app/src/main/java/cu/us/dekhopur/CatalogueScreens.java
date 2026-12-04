@@ -1,6 +1,7 @@
 package cu.us.dekhopur;
 
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -19,6 +20,12 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -33,6 +40,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -48,11 +57,20 @@ final class CatalogueScreens {
     private final MainActivity app;
     private final Design ui;
     private final Map<String, JSONObject> titleArt = new HashMap<>();
+    private final Set<String> loadingTitleArt = new HashSet<>();
     private final JSONObject pinned;
-    private List<JSONObject> catalogue = Collections.emptyList();
-    private JSONObject discovery = new JSONObject();
-    private long loadedAt = Long.MIN_VALUE;
-    private Browse browse;
+    private CatalogueSnapshot catalogue;
+    private final Map<FrameLayout, Consumer<CatalogueSnapshot>> catalogueObservers = new LinkedHashMap<>();
+    private volatile int catalogueVersion;
+    private boolean diskChecked;
+    private boolean catalogueLoading;
+    private long retryAfter;
+    private JSONObject discovery;
+    private boolean discoveryLoading;
+    private Browse browsing;
+    private Browse searching;
+    private HomeFeed homeFeed;
+    private Hero homeHero;
     private final RecyclerView.RecycledViewPool railPool = new RecyclerView.RecycledViewPool();
 
     CatalogueScreens(MainActivity app) {
@@ -70,18 +88,39 @@ final class CatalogueScreens {
     }
 
     void clear() {
-        catalogue = Collections.emptyList();
-        discovery = new JSONObject();
+        catalogueVersion++;
+        catalogue = null;
+        catalogueLoading = false;
+        diskChecked = false;
+        retryAfter = 0;
+        discovery = null;
+        discoveryLoading = false;
         titleArt.clear();
+        loadingTitleArt.clear();
+        clearProfileViews();
+    }
+
+    void invalidateCatalogue() {
+        clear();
+        diskChecked = true;
+    }
+
+    void clearProfileViews() {
+        browsing = null;
+        searching = null;
+        app.clearTabs();
+    }
+
+    void clearTabViews() {
+        catalogueObservers.clear();
         railPool.clear();
-        browse = null;
-        loadedAt = Long.MIN_VALUE;
+        homeFeed = null;
+        homeHero = null;
     }
 
     boolean restoreSection(String route) {
         if (route.equals("browse") || route.equals("search")) {
-            if (browse != null) browse.show();
-            else browse("All", route.equals("search"));
+            openBrowse(route.equals("search"));
         } else if (route.equals("saved") || route.equals("continue")) {
             saved(route.equals("continue"));
         } else {
@@ -90,127 +129,183 @@ final class CatalogueScreens {
         return true;
     }
 
-    private void load(Consumer<List<JSONObject>> ready, Runnable retry) {
-        if (loadedAt != Long.MIN_VALUE && SystemClock.elapsedRealtime() - loadedAt < 600_000L) {
-            ready.accept(catalogue);
-            return;
+    private void observeCatalogue(FrameLayout target, Consumer<CatalogueSnapshot> ready) {
+        catalogueObservers.entrySet().removeIf(item -> !app.retainsTab(item.getKey()));
+        catalogueObservers.put(target, ready);
+        if (catalogue != null) ready.accept(catalogue);
+        else if (target == app.body && target.getChildCount() == 0) app.loading("Loading catalogue…");
+        refreshCatalogue();
+    }
+
+    private void refreshCatalogue() {
+        if (catalogueLoading || catalogue != null && catalogue.fresh()
+                || SystemClock.elapsedRealtime() < retryAfter) return;
+        String account = catalogueAccount();
+        int version = catalogueVersion;
+        catalogueLoading = true;
+        if (!diskChecked) {
+            diskChecked = true;
+            app.fetchShared(() -> CatalogueSnapshot.read(app.getCacheDir(), account), cached -> {
+                if (version != catalogueVersion) return;
+                if (cached != null) publishCatalogue(cached);
+                if (cached != null && cached.fresh()) catalogueLoading = false;
+                else requestCatalogue(account, version);
+            }, error -> {
+                if (version == catalogueVersion) requestCatalogue(account, version);
+            });
+        } else {
+            requestCatalogue(account, version);
         }
-        if (catalogue.isEmpty()) app.loading("Loading catalogue…");
-        else ready.accept(catalogue);
-        app.fetch(() -> Json.rows(app.api.get("titles", "compact", "1", "rev", "18")), rows -> {
-            boolean hadRows = !catalogue.isEmpty();
-            loadedAt = SystemClock.elapsedRealtime();
-            catalogue = rows;
-            if (!hadRows) ready.accept(rows);
-        }, err -> {
-            if (err instanceof DekhopurApi.Failure && ((DekhopurApi.Failure) err).status == 401) app.expired();
-            else if (catalogue.isEmpty()) app.retry(err, retry, null);
+    }
+
+    private String catalogueAccount() {
+        JSONObject identity = app.identity;
+        return Json.str(identity, "role") + "/" + Json.str(identity, "username");
+    }
+
+    private void requestCatalogue(String account, int version) {
+        app.fetchShared(() -> {
+            Object data = app.api.get("titles", "compact", "1", "rev", "18");
+            if (!(data instanceof JSONArray)) throw new java.io.IOException("Invalid catalogue");
+            CatalogueSnapshot snapshot = new CatalogueSnapshot(Json.rows(data), System.currentTimeMillis());
+            if (version == catalogueVersion && account.equals(catalogueAccount())) {
+                snapshot.write(app.getCacheDir(), account);
+            }
+            return snapshot;
+        }, result -> {
+            if (version != catalogueVersion) return;
+            catalogueLoading = false;
+            publishCatalogue(result);
+        }, error -> {
+            if (version != catalogueVersion) return;
+            catalogueLoading = false;
+            if (error instanceof DekhopurApi.Failure && ((DekhopurApi.Failure) error).status == 401) {
+                app.expired();
+            } else if (catalogue == null) {
+                for (FrameLayout target : catalogueObservers.keySet()) {
+                    if (!app.retainsTab(target)) continue;
+                    LinearLayout message = ui.column();
+                    ui.pad(message, 16, 22, 16, 12);
+                    ui.add(message, ui.heading("Catalogue unavailable", 24), 0);
+                    ui.add(message, ui.paragraph(app.explain(error)), 9);
+                    ui.add(message, ui.primary("Try again", () -> {
+                        app.loading("Loading catalogue…");
+                        refreshCatalogue();
+                    }), 14);
+                    app.setBody(target, message);
+                }
+            } else {
+                retryAfter = SystemClock.elapsedRealtime() + 60_000L;
+            }
         });
     }
 
-    void home() {
-        app.shell("home", null);
-        load(this::homeContent, this::home);
+    private void publishCatalogue(CatalogueSnapshot snapshot) {
+        CatalogueSnapshot previous = catalogue;
+        catalogue = snapshot;
+        if (previous != null && previous.rows.size() == snapshot.rows.size()
+                && previous.presentation == snapshot.presentation) return;
+        for (Map.Entry<FrameLayout, Consumer<CatalogueSnapshot>> item : catalogueObservers.entrySet()) {
+            if (app.retainsTab(item.getKey())) item.getValue().accept(snapshot);
+        }
     }
 
-    private void homeContent(List<JSONObject> rows) {
-        LinearLayout feed = ui.column();
-        ui.pad(feed, 0, 0, 0, 14);
-        app.setBody(ui.scroll(feed));
-        Map<String, JSONObject> index = new HashMap<>();
-        for (JSONObject title : rows) index.put(id(title), title);
+    void home() {
+        if (app.tab("home", null)) {
+            FrameLayout target = app.body;
+            observeCatalogue(target, snapshot -> homeContent(target, snapshot));
+        } else {
+            refreshCatalogue();
+            if (homeFeed != null) homeFeed.refreshHistory();
+        }
+    }
+
+    private void homeContent(FrameLayout target, CatalogueSnapshot data) {
+        LinearLayout masthead = ui.column();
         List<JSONObject> featured = new ArrayList<>();
-        for (String key : FEATURED) if (index.containsKey(key)) featured.add(index.get(key));
-        if (featured.isEmpty()) featured.addAll(rows.subList(0, Math.min(6, rows.size())));
-        if (!featured.isEmpty()) new Hero(feed, featured).show();
+        for (String key : FEATURED) if (data.byId.containsKey(key)) featured.add(data.byId.get(key));
+        if (featured.isEmpty()) featured.addAll(data.rows.subList(0, Math.min(6, data.rows.size())));
+        homeHero = null;
+        if (!featured.isEmpty()) {
+            homeHero = new Hero(masthead, featured);
+            homeHero.show();
+        }
         else {
             LinearLayout empty = ui.column();
             ui.pad(empty, 16, 28, 16, 20);
             ui.add(empty, ui.heading("Explore Dekhopur", 31), 0);
             ui.add(empty, ui.paragraph("The catalogue has no titles yet."), 10);
-            ui.add(feed, empty, 0);
+            ui.add(masthead, empty, 0);
         }
-
-        if (ui.doom) app.doom.addEvent(feed);
-        LinearLayout filters = chips(feed);
-        for (String genre : Arrays.asList("Action", "Romance", "Comedy", "Horror")) {
-            chip(filters, genre, false, () -> {
-                browse = new Browse("All", false);
-                browse.genre = genre;
-                browse.show();
+        if (ui.doom) app.doom.addEvent(masthead);
+        LinearLayout filters = chips(masthead);
+        for (String[] genre : GENRES) {
+            chip(filters, genre[0], false, () -> {
+                browsing = new Browse("All", false);
+                browsing.genre = genre[0];
+                app.invalidateTab("browse");
+                browsing.show();
             });
         }
         for (String name : Arrays.asList("All", "Movies", "Series", "Anime", "Indian movies", "Hindi anime")) {
             chip(filters, name, false, () -> browse(name, false));
         }
-
-        LinearLayout resume = ui.column();
-        ui.add(feed, resume, 0);
-        app.fetch(() -> PlaybackProgress.history(app), list -> {
-            if (!list.isEmpty()) rail(resume, "Continue Watching", list, false, true, () -> saved(true));
-        }, ignored -> {});
-
-        LinearLayout trending = ui.column();
-        ui.add(feed, trending, 0);
-        Consumer<JSONObject> rankings = ranks -> {
-            trending.removeAllViews();
-            List<JSONObject> movies = ranked(index, ranks.optJSONArray("movies"), "tmdb-movie-");
-            List<JSONObject> anime = ranked(index, ranks.optJSONArray("anime"), "tmdb-tv-");
-            List<JSONObject> popular = ranked(index, ranks.optJSONArray("popularAnime"), "tmdb-tv-");
-            if (movies.size() < 5) movies = select(rows, "Movies").stream()
-                    .filter(x -> title(x).matches("(?i)Avengers.*|Spider-Man.*|The Dark Knight.*|Interstellar|Inception|K.G.F.*|RRR|Deadpool.*|Dune.*|Pathaan|Jawan|Avatar.*|Captain Marvel|Iron Man.*|Thor.*"))
-                    .collect(Collectors.toList());
-            if (anime.size() < 5) anime = featured.stream().filter(CatalogueRules::anime).collect(Collectors.toList());
-            rail(trending, movies.size() < 10 ? "Top Movies" : "Top 10 Movies", movies, true, false, null);
-            rail(trending, "Trending Anime", anime, false, false, null);
-            rail(trending, "Popular Anime", popular, false, false, null);
-        };
-        rankings.accept(discovery);
-        app.fetch(() -> Json.asObject(app.api.get("home-discovery")), result -> {
-            discovery = result;
-            rankings.accept(result);
-        }, ignored -> {});
-        rail(feed, "Marvel", select(rows, "Marvel"), false, false, () -> browse("Marvel", false));
-        List<JSONObject> recent = new ArrayList<>(rows);
-        recent.sort(Comparator.comparingLong((JSONObject x) -> x.optLong("created_at")).reversed());
-        rail(feed, "Recently added", recent, false, false, () -> {
-            browse = new Browse("All", false);
-            browse.order = "Recently added";
-            browse.show();
-        });
-        rail(feed, "Movies to watch", select(rows, "Movies"), false, false, () -> browse("Movies", false));
-        rail(feed, "Anime collection", select(rows, "Anime"), false, false, () -> browse("Anime", false));
-        rail(feed, "Best of Bollywood", select(rows, "Indian movies"), false, false, () -> browse("Indian movies", false));
-        rail(feed, "Hollywood blockbusters", select(rows, "Hollywood"), false, false, () -> browse("Hollywood", false));
-        rail(feed, "DC universe", select(rows, "DC"), false, false, () -> browse("DC", false));
-        for (int i = 0; i < GENRES.length; i++) {
-            String genre = GENRES[i][0];
-            String label = new String[]{"Action and thrillers", "Romance and drama", "Comedy favourites", "Horror and supernatural"}[i];
-            rail(feed, label, rows.stream().filter(x -> genre(x, genre)).collect(Collectors.toList()), false, false, null);
+        int position = 0, offset = 0;
+        if (homeFeed != null && homeFeed.target == target) {
+            LinearLayoutManager old = (LinearLayoutManager) homeFeed.list.getLayoutManager();
+            position = Math.max(0, old.findFirstVisibleItemPosition());
+            View first = old.findViewByPosition(position);
+            if (first != null) offset = first.getTop();
         }
-        rail(feed, "Binge-worthy series", select(rows, "Series"), false, false, () -> browse("Series", false));
-        rail(feed, "Hindi anime", select(rows, "Hindi anime"), false, false, () -> browse("Hindi anime", false));
-        TextView attribution = ui.text("This product uses the TMDB API but is not endorsed or certified by TMDB.", 11, 0xffaaa4ad, false);
-        ui.pad(attribution, 16, 4, 16, 0);
-        ui.add(feed, attribution, 19);
+        homeFeed = new HomeFeed(target, masthead, data, featured);
+        app.setBody(target, homeFeed.list);
+        if (position > 0 || offset != 0) {
+            ((LinearLayoutManager) homeFeed.list.getLayoutManager()).scrollToPositionWithOffset(
+                    Math.min(position, homeFeed.getItemCount() - 1), offset);
+        }
+        homeFeed.refreshHistory();
+        loadDiscovery();
+    }
+
+    private void loadDiscovery() {
+        if (discovery != null || discoveryLoading) return;
+        int version = catalogueVersion;
+        discoveryLoading = true;
+        app.fetchShared(() -> Json.asObject(app.api.get("home-discovery")), result -> {
+            if (version != catalogueVersion) return;
+            discoveryLoading = false;
+            discovery = result;
+            if (homeFeed != null && app.retainsTab(homeFeed.target)) homeFeed.updateRails();
+        }, error -> {
+            if (version == catalogueVersion) discoveryLoading = false;
+        });
     }
 
     private List<JSONObject> ranked(Map<String, JSONObject> rows, JSONArray ranks, String prefix) {
         List<JSONObject> output = new ArrayList<>();
-        if (ranks != null) for (int i = 0; i < ranks.length(); i++) {
+        if (ranks != null) for (int i = 0; i < Math.min(18, ranks.length()); i++) {
             JSONObject item = rows.get(prefix + ranks.optInt(i));
             if (item != null) output.add(item);
         }
         return output;
     }
 
-    private List<JSONObject> select(List<JSONObject> rows, String category) {
-        return rows.stream().filter(x -> category(x, category)).collect(Collectors.toList());
+    void openBrowse(boolean search) {
+        Browse screen = search ? searching : browsing;
+        if (screen == null) {
+            screen = new Browse("All", search);
+            if (search) searching = screen;
+            else browsing = screen;
+        }
+        screen.show();
     }
 
     void browse(String category, boolean search) {
-        browse = new Browse(category, search);
-        browse.show();
+        Browse screen = new Browse(category, search);
+        if (search) searching = screen;
+        else browsing = screen;
+        app.invalidateTab(search ? "search" : "browse");
+        screen.show();
     }
 
     void saved(boolean history) {
@@ -256,6 +351,156 @@ final class CatalogueScreens {
         row.addView(value, params);
     }
 
+    private final class HomeFeed extends RecyclerView.Adapter<HomeFeed.Holder> {
+        final FrameLayout target;
+        final RecyclerView list = new RecyclerView(app);
+        final LinearLayout masthead;
+        final CatalogueSnapshot data;
+        final List<JSONObject> featured;
+        List<JSONObject> history = Collections.emptyList();
+        List<Rail> rails = Collections.emptyList();
+        String localHistory;
+        long lastHistory;
+        boolean readingHistory;
+
+        HomeFeed(FrameLayout target, LinearLayout masthead, CatalogueSnapshot data, List<JSONObject> featured) {
+            this.target = target;
+            this.masthead = masthead;
+            this.data = data;
+            this.featured = featured;
+            list.setLayoutManager(new LinearLayoutManager(app));
+            list.setClipToPadding(false);
+            list.setItemAnimator(null);
+            ui.pad(list, 0, 0, 0, 14);
+            setHasStableIds(true);
+            updateRails();
+            list.setAdapter(this);
+        }
+
+        void refreshHistory() {
+            String scope = PlaybackProgress.scope(app.identity);
+            String saved = app.prefs.getString(scope, "[]");
+            if (!saved.equals(localHistory)) {
+                localHistory = saved;
+                history = PlaybackProgress.merge(history, PlaybackProgress.read(app, scope));
+                updateRails();
+            }
+            if (readingHistory || lastHistory != 0 && SystemClock.elapsedRealtime() - lastHistory < 60_000) return;
+            readingHistory = true;
+            app.fetchTab(target, () -> PlaybackProgress.history(app), items -> {
+                readingHistory = false;
+                lastHistory = SystemClock.elapsedRealtime();
+                if (homeFeed != this || !scope.equals(PlaybackProgress.scope(app.identity))) return;
+                history = items;
+                updateRails();
+            }, error -> {
+                readingHistory = false;
+                lastHistory = SystemClock.elapsedRealtime();
+            });
+        }
+
+        void updateRails() {
+            List<Rail> visible = new ArrayList<>();
+            add(visible, "Continue Watching", history, false, true, () -> saved(true));
+            JSONObject rankings = discovery == null ? new JSONObject() : discovery;
+            List<JSONObject> movies = ranked(data.byId, rankings.optJSONArray("movies"), "tmdb-movie-");
+            if (movies.size() < 5) movies = data.popular;
+            List<JSONObject> anime = ranked(data.byId, rankings.optJSONArray("anime"), "tmdb-tv-");
+            if (anime.size() < 5) anime = featured.stream().filter(CatalogueRules::anime).collect(Collectors.toList());
+            add(visible, movies.size() < 10 ? "Top Movies" : "Top 10 Movies", movies, true, false, null);
+            add(visible, "Trending Anime", anime, false, false, null);
+            add(visible, "Popular Anime", ranked(data.byId, rankings.optJSONArray("popularAnime"), "tmdb-tv-"),
+                    false, false, null);
+            collection(visible, "Marvel", "Marvel");
+            add(visible, "Recently added", data.recent, false, false, () -> {
+                browsing = new Browse("All", false);
+                browsing.order = "Recently added";
+                app.invalidateTab("browse");
+                browsing.show();
+            });
+            collection(visible, "Movies to watch", "Movies");
+            collection(visible, "Anime collection", "Anime");
+            collection(visible, "Best of Bollywood", "Indian movies");
+            collection(visible, "Hollywood blockbusters", "Hollywood");
+            collection(visible, "DC universe", "DC");
+            add(visible, "Action and thrillers", data.rail("Action"), false, false, null);
+            add(visible, "Romance and drama", data.rail("Romance"), false, false, null);
+            add(visible, "Comedy favourites", data.rail("Comedy"), false, false, null);
+            add(visible, "Horror and supernatural", data.rail("Horror"), false, false, null);
+            collection(visible, "Binge-worthy series", "Series");
+            collection(visible, "Hindi anime", "Hindi anime");
+            boolean same = rails.size() == visible.size();
+            for (int i = 0; same && i < rails.size(); i++) same = rails.get(i).matches(visible.get(i));
+            if (!same) {
+                rails = visible;
+                notifyDataSetChanged();
+            }
+        }
+
+        private void add(List<Rail> into, String label, List<JSONObject> rows, boolean ranked,
+                         boolean resume, Runnable viewAll) {
+            if (!rows.isEmpty()) into.add(new Rail(label, rows, ranked, resume, viewAll));
+        }
+
+        private void collection(List<Rail> into, String label, String name) {
+            add(into, label, data.rail(name), false, false, () -> browse(name, false));
+        }
+
+        @Override public int getItemCount() { return rails.size() + 2; }
+
+        @Override public int getItemViewType(int position) {
+            return position == 0 ? 0 : position == rails.size() + 1 ? 2 : 1;
+        }
+
+        @Override public long getItemId(int position) {
+            return position == 0 ? -2L : position == rails.size() + 1 ? -3L
+                    : (rails.get(position - 1).label.hashCode() & 0xffffffffL);
+        }
+
+        @Override public Holder onCreateViewHolder(ViewGroup parent, int type) {
+            if (type == 0) return new Holder(masthead);
+            if (type == 2) {
+                TextView note = ui.text("This product uses the TMDB API but is not endorsed or certified by TMDB.", 11, 0xffaaa4ad, false);
+                ui.pad(note, 16, 17, 16, 3);
+                return new Holder(note);
+            }
+            return new Holder(ui.column());
+        }
+
+        @Override public void onBindViewHolder(Holder holder, int position) {
+            if (getItemViewType(position) != 1) return;
+            Rail section = rails.get(position - 1);
+            if (holder.bound != null && holder.bound.matches(section)) return;
+            LinearLayout container = (LinearLayout) holder.itemView;
+            container.removeAllViews();
+            rail(container, section.label, section.rows, section.ranked, section.resume, section.viewAll);
+            holder.bound = section;
+        }
+
+        private final class Holder extends RecyclerView.ViewHolder {
+            Rail bound;
+            Holder(View item) { super(item); }
+        }
+    }
+
+    private static final class Rail {
+        final String label;
+        final List<JSONObject> rows;
+        final boolean ranked;
+        final boolean resume;
+        final Runnable viewAll;
+
+        Rail(String label, List<JSONObject> rows, boolean ranked, boolean resume, Runnable viewAll) {
+            this.label = label;
+            this.rows = rows;
+            this.ranked = ranked;
+            this.resume = resume;
+            this.viewAll = viewAll;
+        }
+
+        boolean matches(Rail other) { return label.equals(other.label) && rows.equals(other.rows); }
+    }
+
     private void rail(LinearLayout parent, String label, List<JSONObject> items, boolean ranked,
                       boolean resume, Runnable viewAll) {
         if (items.isEmpty()) return;
@@ -274,7 +519,9 @@ final class CatalogueScreens {
         RecyclerView list = new RecyclerView(app);
         list.setClipToPadding(false);
         ui.pad(list, 11, 0, 10, 0);
-        list.setLayoutManager(new LinearLayoutManager(app, LinearLayoutManager.HORIZONTAL, false));
+        LinearLayoutManager manager = new LinearLayoutManager(app, LinearLayoutManager.HORIZONTAL, false);
+        manager.setInitialPrefetchItemCount(2);
+        list.setLayoutManager(manager);
         if (!ranked && !resume) list.setRecycledViewPool(railPool);
         List<JSONObject> visible = items.subList(0, Math.min(items.size(), ranked ? 10 : 18));
         list.setAdapter(new Cards(visible, true, ranked, resume, t -> {
@@ -286,6 +533,7 @@ final class CatalogueScreens {
 
     private RecyclerView grid(List<JSONObject> items, boolean resume, Consumer<JSONObject> action) {
         RecyclerView results = new RecyclerView(app);
+        results.setHasFixedSize(true);
         int columns = Math.max(2, Math.min(7, app.getResources().getConfiguration().screenWidthDp / 118));
         results.setLayoutManager(new GridLayoutManager(app, columns));
         results.setAdapter(new Cards(items, false, false, resume, action));
@@ -333,14 +581,16 @@ final class CatalogueScreens {
             FrameLayout art = new FrameLayout(app);
             ImageView image = ui.image(8);
             art.addView(image, ui.frame(MATCH, MATCH, Gravity.FILL));
+            ImageView roots = ui.doom ? app.doom.posterLayer(art) : null;
             TextView rank = ui.heading("", 44);
             if (ranked) {
                 rank.setShadowLayer(ui.dp(5), 0, ui.dp(2), Color.BLACK);
                 ui.pad(rank, 5, 0, 0, 1);
                 art.addView(rank, ui.frame(WRAP, WRAP, Gravity.START | Gravity.BOTTOM));
             }
-            int height = rail ? 150 : Math.min(225, Math.round((app.getResources().getConfiguration().screenWidthDp
-                    / (float) Math.max(2, Math.min(7, app.getResources().getConfiguration().screenWidthDp / 118)) - 13) * 1.48f));
+            int screenWidth = app.getResources().getConfiguration().screenWidthDp;
+            int width = rail ? (ranked ? 132 : 106) : screenWidth / Math.max(2, Math.min(7, screenWidth / 118)) - 13;
+            int height = rail ? 150 : Math.min(225, Math.round(width * 1.48f));
             card.addView(art, new LinearLayout.LayoutParams(MATCH, ui.dp(height)));
             TextView caption = ui.text("", 12, Design.WHITE, true);
             caption.setMaxLines(2);
@@ -348,12 +598,13 @@ final class CatalogueScreens {
             ui.add(card, caption, 6);
             TextView time = ui.text("", 11, ui.accent(), false);
             if (resume) ui.add(card, time, 4);
-            return new Holder(card, image, caption, rank, time, height);
+            return new Holder(card, image, roots, caption, rank, time, width, height);
         }
 
         @Override public void onBindViewHolder(Holder holder, int index) {
             JSONObject item = items.get(index);
-            ui.image(holder.image, poster(item), fallback(item), 142, holder.height);
+            ui.image(holder.image, poster(item), fallback(item), holder.width, holder.height);
+            if (holder.roots != null) app.doom.bindPoster(holder.roots, id(item));
             holder.caption.setText(title(item));
             if (ranked) holder.rank.setText(String.valueOf(index + 1));
             if (resume) holder.time.setText(PlaybackProgress.label(item));
@@ -367,18 +618,23 @@ final class CatalogueScreens {
 
         final class Holder extends RecyclerView.ViewHolder {
             final ImageView image;
+            final ImageView roots;
             final TextView caption;
             final TextView rank;
             final TextView time;
             final int height;
+            final int width;
 
-            Holder(View view, ImageView image, TextView caption, TextView rank, TextView time, int height) {
+            Holder(View view, ImageView image, ImageView roots, TextView caption, TextView rank, TextView time,
+                   int width, int height) {
                 super(view);
                 this.image = image;
+                this.roots = roots;
                 this.caption = caption;
                 this.rank = rank;
                 this.time = time;
                 this.height = height;
+                this.width = width;
             }
         }
     }
@@ -392,9 +648,13 @@ final class CatalogueScreens {
         final TextView title = ui.heading("", 34);
         final TextView tagline = ui.paragraph("");
         final LinearLayout dots = ui.row();
+        final int width = Math.min(620, app.getResources().getConfiguration().screenWidthDp);
+        final int height = Math.min(348, Math.max(270, (int) (.75 * width)));
         int position;
-        int request;
-        Runnable timer;
+        String imageSource = "";
+        String logoSource = "";
+        final android.graphics.Rect visible = new android.graphics.Rect();
+        final Runnable timer = this::advance;
 
         Hero(LinearLayout parent, List<JSONObject> featured) {
             this.parent = parent;
@@ -402,13 +662,13 @@ final class CatalogueScreens {
         }
 
         void show() {
-            int height = Math.min(348, Math.max(270, (int) (.75 * app.getResources().getConfiguration().screenWidthDp)));
             frame.addView(image, ui.frame(MATCH, MATCH, Gravity.FILL));
             View fade = new View(app);
             fade.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[]{0x1109090d, 0x0609090d, 0xaa09090d, ui.background()}));
             frame.addView(fade, ui.frame(MATCH, MATCH, Gravity.FILL));
+            if (ui.doom) app.doom.decorateHero(frame);
             LinearLayout words = ui.column();
             ui.pad(words, 18, 0, 18, 10);
             title.setMaxLines(2);
@@ -429,33 +689,27 @@ final class CatalogueScreens {
             frame.addView(words, ui.frame(MATCH, WRAP, Gravity.BOTTOM));
             parent.addView(frame, new LinearLayout.LayoutParams(MATCH, ui.dp(height)));
             frame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override public void onViewAttachedToWindow(View view) {}
-                @Override public void onViewDetachedFromWindow(View view) {
-                    if (timer != null) app.main.removeCallbacks(timer);
+                @Override public void onViewAttachedToWindow(View view) {
+                    requestArt(featured.get(position));
+                    schedule();
                 }
+                @Override public void onViewDetachedFromWindow(View view) { app.main.removeCallbacks(timer); }
             });
             paint();
         }
 
         void paint() {
             JSONObject item = featured.get(position);
-            int render = ++request;
-            title.setText(title(item));
+            Glide.with(logo).clear(logo);
+            logoSource = "";
             logo.setVisibility(View.GONE);
             title.setVisibility(View.VISIBLE);
-            JSONObject art = pinned.optJSONObject(id(item));
-            String source = art == null ? poster(item) : Json.first(Json.str(art, "fallback"), poster(item));
-            ui.image(image, source, poster(item), 720, 380);
+            title.setText(title(item));
             tagline.setText(Json.first(CatalogueRules.year(item),
                     anime(item) ? "Anime" : episodic(item) ? "Series" : "Movie"));
-            if (titleArt.containsKey(id(item))) {
-                showArt(item, titleArt.get(id(item)));
-            } else {
-                app.fetch(() -> Json.asObject(app.api.get("home-art", "id", id(item))), result -> {
-                    titleArt.put(id(item), result);
-                    if (render == request && frame.isAttachedToWindow()) showArt(item, result);
-                }, ignored -> {});
-            }
+            JSONObject cached = titleArt.get(id(item));
+            showArt(item, cached == null ? new JSONObject() : cached);
+            if (frame.isAttachedToWindow()) requestArt(item);
             dots.removeAllViews();
             for (int i = 0; i < featured.size(); i++) {
                 int index = i;
@@ -464,32 +718,79 @@ final class CatalogueScreens {
                 dot.setContentDescription("Featured title " + (i + 1) + " of " + featured.size());
                 dot.setSelected(i == position);
                 ui.pad(dot, 0, 0, 0, 0);
-                int width = Math.min(38, Math.max(23, (app.getResources().getConfiguration().screenWidthDp - 42) / featured.size()));
-                dots.addView(dot, new LinearLayout.LayoutParams(ui.dp(width), ui.dp(34)));
+                int dotWidth = Math.min(38, Math.max(23, (width - 42) / featured.size()));
+                dots.addView(dot, new LinearLayout.LayoutParams(ui.dp(dotWidth), ui.dp(34)));
             }
-            if (timer != null) app.main.removeCallbacks(timer);
-            timer = () -> {
-                if (frame.isShown() && app.current.equals("home") && app.hasWindowFocus()
-                        && app.viewport.isShown()) {
-                    position = (position + 1) % featured.size();
-                    paint();
-                } else if (frame.isAttachedToWindow()) {
-                    app.main.postDelayed(timer, 7200);
+            schedule();
+        }
+
+        private void requestArt(JSONObject item) {
+            String key = id(item);
+            JSONObject known = titleArt.get(key);
+            if (known != null) {
+                showArt(item, known);
+                return;
+            }
+            if (!loadingTitleArt.add(key)) return;
+            int version = catalogueVersion;
+            app.fetchArtwork(() -> Json.asObject(app.api.artwork("home-art", "id", key)), result -> {
+                if (version != catalogueVersion) return;
+                loadingTitleArt.remove(key);
+                titleArt.put(key, result);
+                Hero active = homeHero;
+                if (active != null && active.frame.isAttachedToWindow()) {
+                    JSONObject current = active.featured.get(active.position);
+                    if (id(current).equals(key)) active.showArt(current, result);
                 }
-            };
-            if (ui.motion() && featured.size() > 1) app.main.postDelayed(timer, 7200);
+            }, ignored -> {
+                if (version == catalogueVersion) loadingTitleArt.remove(key);
+            });
+        }
+
+        private void schedule() {
+            app.main.removeCallbacks(timer);
+            if (ui.motion() && featured.size() > 1 && frame.isAttachedToWindow()) app.main.postDelayed(timer, 7200);
+        }
+
+        private void advance() {
+            if (!frame.isAttachedToWindow()) return;
+            if (frame.hasWindowFocus() && frame.getLocalVisibleRect(visible)
+                    && visible.height() >= frame.getHeight() / 2) {
+                position = (position + 1) % featured.size();
+                paint();
+            } else {
+                schedule();
+            }
         }
 
         private void showArt(JSONObject item, JSONObject data) {
             JSONObject preset = Json.asObject(pinned.optJSONObject(id(item)));
-            String src = Json.first(Json.str(preset, "url"), Json.str(data, "portrait"), Json.str(data, "url"), poster(item));
-            ui.image(image, src, Json.first(Json.str(preset, "fallback"), poster(item)), 720, 420);
+            String source = Json.first(Json.str(preset, "url"), Json.str(data, "portrait"), Json.str(data, "url"), poster(item));
+            if (!source.equals(imageSource)) {
+                imageSource = source;
+                ui.image(image, source, Json.first(Json.str(preset, "fallback"), poster(item)), width, height);
+            }
             String mark = Json.str(data, "logo");
-            if (mark.startsWith("https://")) {
-                logo.setVisibility(View.VISIBLE);
-                com.bumptech.glide.Glide.with(logo).load(mark).fitCenter().into(logo);
-                logo.setContentDescription(title(item));
-                title.setVisibility(View.GONE);
+            if (mark.startsWith("https://") && !mark.equals(logoSource)) {
+                logoSource = mark;
+                Glide.with(logo).load(mark).fitCenter().override(ui.dp(230), ui.dp(61))
+                        .listener(new RequestListener<Drawable>() {
+                            @Override public boolean onLoadFailed(GlideException error, Object model,
+                                                                   Target<Drawable> target, boolean first) {
+                                return false;
+                            }
+
+                            @Override public boolean onResourceReady(Drawable resource, Object model,
+                                                                      Target<Drawable> target, DataSource source,
+                                                                      boolean first) {
+                                if (mark.equals(logoSource)) {
+                                    logo.setVisibility(View.VISIBLE);
+                                    logo.setContentDescription(title(item));
+                                    title.setVisibility(View.GONE);
+                                }
+                                return false;
+                            }
+                        }).into(logo);
             }
             JSONArray genres = data.optJSONArray("genres");
             List<String> metadata = new ArrayList<>();
@@ -509,29 +810,38 @@ final class CatalogueScreens {
         String year = "Any year";
         String query = "";
         String next = "";
-        private int revision;
-        private int filterRevision;
+        private volatile int revision;
+        private volatile int filterRevision;
         private Runnable debounce;
         private boolean fetching;
         private final List<JSONObject> bulk = new ArrayList<>();
-        private List<JSONObject> base = Collections.emptyList();
+        private CatalogueSnapshot base;
         private Cards adapter;
         private RecyclerView results;
         private TextView message;
         private TextView more;
         private LinearLayout chips;
-        private int renderedPage;
+        private FrameLayout target;
 
         Browse(String type, boolean search) { this.type = type; this.search = search; }
 
         void show() {
-            app.shell(search ? "search" : "browse", CatalogueScreens.this::home);
-            load(this::render, this::show);
+            if (app.tab(search ? "search" : "browse", CatalogueScreens.this::home)) {
+                target = app.body;
+                LinearLayout panel = render();
+                FrameLayout destination = target;
+                observeCatalogue(destination, snapshot -> {
+                    if (destination != target) return;
+                    base = snapshot;
+                    if (panel.getParent() != destination) app.setBody(destination, panel);
+                    apply(false);
+                });
+            } else {
+                refreshCatalogue();
+            }
         }
 
-        private void render(List<JSONObject> rows) {
-            base = rows;
-            renderedPage = app.generation;
+        private LinearLayout render() {
             LinearLayout panel = ui.column();
             LinearLayout heading = ui.row();
             ui.pad(heading, 14, 8, 12, 2);
@@ -547,10 +857,11 @@ final class CatalogueScreens {
             ui.add(panel, searchBar, 0);
             chips = chips(panel);
             paintChips();
-            message = ui.paragraph("");
+            message = ui.paragraph("Loading catalogue…");
             ui.pad(message, 15, 0, 15, 0);
             ui.add(panel, message, 8);
             results = grid(Collections.emptyList(), false, t -> detail(t, this::show));
+            results.setItemAnimator(null);
             adapter = (Cards) results.getAdapter();
             panel.addView(results, new LinearLayout.LayoutParams(MATCH, 0, 1));
             more = ui.action("Load more anime", ui.accent(), 0, 10, () -> fetchBulk(false));
@@ -577,6 +888,7 @@ final class CatalogueScreens {
             panel.setFocusableInTouchMode(true);
             panel.requestFocus();
             update(0);
+            return panel;
         }
 
         private void paintChips() {
@@ -595,11 +907,11 @@ final class CatalogueScreens {
             bulk.clear();
             next = "";
             fetching = false;
-            int screen = renderedPage;
+            FrameLayout screen = target;
             debounce = () -> {
-                if (screen != app.generation) return;
-                apply(true);
+                if (screen != target || !app.retainsTab(screen)) return;
                 if (shouldFetch()) fetchBulk(true);
+                apply(true);
             };
             app.main.postDelayed(debounce, delay);
         }
@@ -616,8 +928,9 @@ final class CatalogueScreens {
             int ticket = revision;
             String term = query.trim();
             String cursor = initial ? "" : next;
-            apply(false);
-            app.fetch(() -> Json.asObject(app.api.get("bulk-anime", "q", term, "after", cursor)), result -> {
+            showLoadMore();
+            app.fetchTab(target, () -> ticket != revision ? new JSONObject()
+                    : Json.asObject(app.api.get("bulk-anime", "q", term, "after", cursor)), result -> {
                 if (ticket != revision) return;
                 fetching = false;
                 bulk.addAll(Json.rows(result.optJSONArray("rows")));
@@ -626,7 +939,7 @@ final class CatalogueScreens {
             }, err -> {
                 if (ticket != revision) return;
                 fetching = false;
-                apply(false);
+                if (adapter.getItemCount() == 0) message.setText(app.explain(err));
                 more.setVisibility(View.VISIBLE);
                 more.setText("Retry anime catalogue");
                 more.setOnClickListener(view -> fetchBulk(initial));
@@ -642,34 +955,41 @@ final class CatalogueScreens {
             String requestedYear = year;
             String sort = order;
             List<JSONObject> extra = new ArrayList<>(bulk);
-            List<JSONObject> catalogueRows = base;
+            CatalogueSnapshot snapshot = base;
+            List<JSONObject> catalogueRows = snapshot == null ? Collections.emptyList() : snapshot.rows;
             showLoadMore();
-            app.fetch(() -> {
-                Map<String, JSONObject> matched = new LinkedHashMap<>();
+            app.filterTab(target, () -> {
+                if (filterTicket != filterRevision) return Collections.<JSONObject>emptyList();
+                Map<String, Result> matched = new LinkedHashMap<>();
                 for (List<JSONObject> list : Arrays.asList(catalogueRows, extra)) {
                     for (JSONObject row : list) {
+                        if (filterTicket != filterRevision) return Collections.<JSONObject>emptyList();
                         if (!category(row, category) || !genre(row, requestedGenre)) continue;
                         if (!originalLanguage.equals("All languages")
                                 && !originalLanguage.equals(Json.str(row, "original_language"))) continue;
-                        if (!requestedYear.equals("Any year") && !requestedYear.equals(year(row))) continue;
-                        if (score(row, term) >= 10_000) continue;
-                        String key = normalized(title(row)) + "/" + year(row);
-                        matched.putIfAbsent(key, row);
+                        String release = year(row);
+                        if (!requestedYear.equals("Any year") && !requestedYear.equals(release)) continue;
+                        String title = snapshot == null ? null : snapshot.normalizedTitles.get(row);
+                        if (title == null) title = normalized(title(row));
+                        int rank = score(row, title, term);
+                        if (rank < 10_000) matched.putIfAbsent(title + "/" + release, new Result(row, rank));
                     }
                 }
-                List<JSONObject> wanted = new ArrayList<>(matched.values());
-                if (!term.isEmpty()) wanted.sort(Comparator.comparingInt(x -> score(x, term)));
-                else if (sort.equals("Title A–Z")) wanted.sort(Comparator.comparing(x -> title(x).toLowerCase(Locale.ROOT)));
-                else if (sort.equals("Recently added")) wanted.sort(Comparator.comparingLong((JSONObject x) -> x.optLong("created_at")).reversed());
-                else if (sort.equals("Newest release")) wanted.sort(Comparator.comparing(CatalogueRules::year).reversed());
-                return wanted;
+                List<Result> wanted = new ArrayList<>(matched.values());
+                if (!term.isEmpty()) wanted.sort(Comparator.comparingInt(x -> x.score));
+                else if (sort.equals("Title A–Z")) wanted.sort(Comparator.comparing(x -> title(x.row).toLowerCase(Locale.ROOT)));
+                else if (sort.equals("Recently added")) wanted.sort(Comparator.comparingLong((Result x) -> x.row.optLong("created_at")).reversed());
+                else if (sort.equals("Newest release")) wanted.sort(Comparator.comparing((Result x) -> year(x.row)).reversed());
+                return wanted.stream().map(x -> x.row).collect(Collectors.toList());
             }, wanted -> {
                 if (filterTicket != filterRevision) return;
-                adapter.items = wanted;
-                adapter.notifyDataSetChanged();
+                if (!adapter.items.equals(wanted)) {
+                    adapter.items = wanted;
+                    adapter.notifyDataSetChanged();
+                }
                 if (reset && !wanted.isEmpty()) results.scrollToPosition(0);
-                message.setText(wanted.isEmpty() ? fetching ? "Searching anime…" : "No titles match your filters."
-                        : wanted.size() + (wanted.size() == 1 ? " title" : " titles"));
+                String empty = snapshot == null ? "Loading catalogue…" : fetching ? "Searching anime…" : "No titles match your filters.";
+                message.setText(wanted.isEmpty() ? empty : wanted.size() + (wanted.size() == 1 ? " title" : " titles"));
             }, error -> message.setText(app.explain(error)));
         }
 
@@ -687,8 +1007,7 @@ final class CatalogueScreens {
             List<String> languages = Arrays.asList("All languages", "hi", "en", "ja", "zh", "ta", "te", "ko", "ml", "pa", "kn");
             List<String> languageLabels = Arrays.asList("All languages", "Hindi", "English", "Japanese",
                     "Chinese", "Tamil", "Telugu", "Korean", "Malayalam", "Punjabi", "Kannada");
-            List<String> years = new ArrayList<>(base.stream().map(CatalogueRules::year).filter(y -> !y.isEmpty())
-                    .distinct().sorted(Collections.reverseOrder()).collect(Collectors.toList()));
+            List<String> years = base == null ? new ArrayList<>() : new ArrayList<>(base.years);
             years.add(0, "Any year");
             List<String> orders = Arrays.asList("Catalogue order", "Recently added", "Newest release", "Title A–Z");
             android.widget.Spinner genresView = filterRow(form, "Genre", genres, genres.indexOf(genre));
@@ -718,6 +1037,16 @@ final class CatalogueScreens {
             spinner.setContentDescription(label);
             ui.add(form, spinner, 5);
             return spinner;
+        }
+    }
+
+    private static final class Result {
+        final JSONObject row;
+        final int score;
+
+        Result(JSONObject row, int score) {
+            this.row = row;
+            this.score = score;
         }
     }
 

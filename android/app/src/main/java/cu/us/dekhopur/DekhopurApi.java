@@ -91,14 +91,18 @@ final class DekhopurApi {
     }
 
     Object get(String endpoint, String... parameters) throws IOException {
-        return request(endpoint, null, parameters);
+        return request(endpoint, null, false, parameters);
+    }
+
+    Object artwork(String endpoint, String... parameters) throws IOException {
+        return request(endpoint, null, true, parameters);
     }
 
     Object post(String endpoint, JSONObject body) throws IOException {
-        return request(endpoint, body);
+        return request(endpoint, body, false);
     }
 
-    private Object request(String endpoint, JSONObject body, String... parameters) throws IOException {
+    private Object request(String endpoint, JSONObject body, boolean artwork, String... parameters) throws IOException {
         if (!endpoint.matches("[a-z0-9-]+")) throw new IllegalArgumentException("Invalid API path");
         HttpUrl.Builder url = base.newBuilder().addPathSegments("api/" + endpoint);
         for (int i = 0; i < parameters.length; i += 2) {
@@ -119,7 +123,9 @@ final class DekhopurApi {
                     + (base.port() == HttpUrl.defaultPort(base.scheme()) ? "" : ":" + base.port()));
             request.post(RequestBody.create(body.toString(), JSON));
         }
-        try (Response response = client.newCall(request.build()).execute()) {
+        okhttp3.Call call = client.newCall(request.build());
+        if (artwork) call.timeout().timeout(8, TimeUnit.SECONDS);
+        try (Response response = call.execute()) {
             ResponseBody responseBody = response.body();
             Object result = null;
             if (responseBody != null) {

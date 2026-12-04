@@ -8,6 +8,10 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 final class CatalogueRules {
+    private static final Pattern SERIES_KIND = Pattern.compile("tv|series|ona|ova", Pattern.CASE_INSENSITIVE);
+    private static final Pattern INDIAN_LANGUAGE = Pattern.compile("hi|ta|te|ml|kn|bn|pa|mr|gu|or");
+    private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+    private static final Pattern WORD_BREAK = Pattern.compile("[^\\p{L}\\p{N}]+");
     static final Pattern MARVEL = Pattern.compile("iron man|marvel|avengers|thor|captain america|guardians of the galaxy|ant.man|doctor strange|black panther|black widow|shang.chi|eternals|spider.man|x.men|deadpool|logan|wolverine|venom|blade|fantastic four|daredevil|punisher|thunderbolts|loki|wandavision|moon knight|hawkeye|agatha all along", Pattern.CASE_INSENSITIVE);
     static final Pattern DC = Pattern.compile("batman|superman|justice league|shazam|aquaman|wonder woman|suicide squad|joker|the dark knight|blue beetle|black adam|the flash|green lantern", Pattern.CASE_INSENSITIVE);
     static final String[][] GENRES = {
@@ -16,6 +20,8 @@ final class CatalogueRules {
             {"Comedy", "Hera Pheri|Munna Bhai|Welcome|Housefull|Golmaal|Dream Girl|Good Newwz|Badhaai|Chennai Express|Stree|Bhool Bhulaiyaa|Hindi Medium"},
             {"Horror", "Stree|Bhool Bhulaiyaa|Conjuring|Insidious|Annabelle|The Nun|Evil Dead|Paranormal|Bhoot|Raaz|Halloween|Hereditary|Midsommar"}
     };
+    private static final Pattern[] GENRE_PATTERNS = java.util.Arrays.stream(GENRES)
+            .map(value -> Pattern.compile(value[1], Pattern.CASE_INSENSITIVE)).toArray(Pattern[]::new);
 
     private CatalogueRules() {}
 
@@ -24,11 +30,12 @@ final class CatalogueRules {
 
     static boolean episodic(JSONObject row) {
         return id(row).startsWith("tmdb-tv-") || row.optInt("episode_count") > 0
-                || Json.str(row, "kind").matches("(?i)tv|series|ona|ova");
+                || SERIES_KIND.matcher(Json.str(row, "kind")).matches();
     }
 
     static boolean movie(JSONObject row) {
-        return id(row).matches("^(yt|tmdb)-movie-.*") || Json.str(row, "kind").equalsIgnoreCase("movie")
+        String key = id(row);
+        return key.startsWith("yt-movie-") || key.startsWith("tmdb-movie-") || Json.str(row, "kind").equalsIgnoreCase("movie")
                 || !episodic(row) && !anime(row);
     }
 
@@ -44,7 +51,7 @@ final class CatalogueRules {
 
     static boolean indian(JSONObject row) {
         String lang = Json.str(row, "original_language");
-        return id(row).startsWith("yt-movie-bw-") || lang.matches("hi|ta|te|ml|kn|bn|pa|mr|gu|or")
+        return id(row).startsWith("yt-movie-bw-") || INDIAN_LANGUAGE.matcher(lang).matches()
                 || Json.str(row, "origin_country").contains("IN");
     }
 
@@ -71,20 +78,25 @@ final class CatalogueRules {
     }
 
     static boolean genre(JSONObject row, String genre) {
-        for (String[] value : GENRES) {
-            if (value[0].equals(genre)) return Pattern.compile(value[1], Pattern.CASE_INSENSITIVE).matcher(title(row)).find();
+        for (int i = 0; i < GENRES.length; i++) {
+            if (GENRES[i][0].equals(genre)) return GENRE_PATTERNS[i].matcher(title(row)).find();
         }
         return true;
     }
 
     static String normalized(String value) {
-        return Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFKD)
-                .replaceAll("\\p{M}+", "").replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        String decomposed = Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFKD);
+        return WORD_BREAK.matcher(MARKS.matcher(decomposed).replaceAll("")).replaceAll(" ").trim();
     }
 
     static int score(JSONObject row, String query) {
         if (query.isEmpty()) return 0;
-        int score = score(normalized(title(row)), query);
+        return score(row, normalized(title(row)), query);
+    }
+
+    static int score(JSONObject row, String normalizedTitle, String query) {
+        if (query.isEmpty()) return 0;
+        int score = score(normalizedTitle, query);
         JSONArray aliases = row.optJSONArray("synonyms");
         if (aliases != null) for (int i = 0; i < aliases.length(); i++) {
             score = Math.min(score, score(normalized(aliases.optString(i)), query) + 2);

@@ -264,6 +264,7 @@ final class ProfileEditor {
         }, identity -> {
             button.setEnabled(true);
             app.identity = identity;
+            app.clearTabs();
             status.setText("Profile saved.");
             replay();
         }, error -> {

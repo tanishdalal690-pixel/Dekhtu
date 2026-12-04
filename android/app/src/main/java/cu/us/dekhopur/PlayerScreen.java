@@ -54,6 +54,7 @@ final class PlayerScreen {
     private PlayerView playerView;
     private FrameLayout stage;
     private ImageView poster;
+    private ImageView doomFrame;
     private TextView screenMessage;
     private TextView episodeTitle;
     private TextView serverButton;
@@ -121,6 +122,7 @@ final class PlayerScreen {
         shade.setBackground(ui.vertical(0x00000000, 0xe5000000, 0));
         stage.addView(shade, ui.frame(MATCH, MATCH, Gravity.CENTER));
         shade.setTag("shade");
+        doomFrame = ui.doom ? app.doom.lowerFrame(stage) : null;
         screenMessage = ui.heading("Checking playback…", 19);
         screenMessage.setGravity(Gravity.CENTER);
         ui.pad(screenMessage, 14, 8, 14, 12);
@@ -325,7 +327,10 @@ final class PlayerScreen {
             LinearLayout row = ui.row();
             ui.pad(row, 5, 4, 6, 4);
             ImageView art = ui.image(8);
-            row.addView(art, new LinearLayout.LayoutParams(ui.dp(82), ui.dp(50)));
+            FrameLayout thumbnail = new FrameLayout(app);
+            thumbnail.addView(art, ui.frame(MATCH, MATCH, Gravity.FILL));
+            if (ui.doom) app.doom.decorateMediaTile(thumbnail);
+            row.addView(thumbnail, new LinearLayout.LayoutParams(ui.dp(82), ui.dp(50)));
             ui.image(art, Json.first(Json.str(episode, "thumbnail"), CatalogueScreens.poster(title)), "", 82, 50);
             LinearLayout text = ui.column();
             ui.pad(text, 12, 1, 4, 0);
@@ -636,6 +641,7 @@ final class PlayerScreen {
         View toolbar = app.layout.getChildAt(0);
         if (toolbar != app.body) toolbar.setVisibility(enabled ? View.GONE : View.VISIBLE);
         controlPanel.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        if (doomFrame != null) doomFrame.setVisibility(enabled ? View.GONE : View.VISIBLE);
         View episodeScroll = (View) episodesPanel.getParent();
         if (episodeScroll != null) episodeScroll.setVisibility(enabled ? View.GONE : View.VISIBLE);
         stage.setLayoutParams(new LinearLayout.LayoutParams(MATCH, enabled ? MATCH : stageHeight()));

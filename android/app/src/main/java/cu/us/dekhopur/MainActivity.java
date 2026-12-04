@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -28,6 +29,8 @@ import org.json.JSONObject;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static cu.us.dekhopur.Design.MATCH;
@@ -36,7 +39,12 @@ import static cu.us.dekhopur.Design.WRAP;
 public final class MainActivity extends Activity {
     final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService reads = Executors.newFixedThreadPool(4);
+    private final ExecutorService artwork = Executors.newFixedThreadPool(2);
+    private final ExecutorService filtering = Executors.newSingleThreadExecutor();
     private final ExecutorService writes = Executors.newSingleThreadExecutor();
+    private final Map<String, FrameLayout> tabs = new HashMap<>();
+    private FrameLayout tabViewport;
+    private LinearLayout tabLayout;
     Design ui;
     DekhopurApi api;
     SharedPreferences prefs;
@@ -95,19 +103,14 @@ public final class MainActivity extends Activity {
     boolean isOwner() { return "owner".equals(Json.str(identity, "role")); }
 
     void page(String name, Runnable onBack) {
-        if (current.equals("player") && !name.equals("player")) player.close();
-        if (current.equals("intro") && !name.equals("intro")) doom.releaseIntro();
-        hideKeyboard();
-        generation++;
-        current = name;
-        back = onBack;
+        navigate(name, onBack);
         viewport = new FrameLayout(this);
         viewport.setBackgroundColor(ui.background());
         layout = ui.column();
         body = new FrameLayout(this);
         layout.addView(body, new LinearLayout.LayoutParams(MATCH, 0, 1));
         viewport.addView(layout, new FrameLayout.LayoutParams(MATCH, MATCH));
-        if (ui.doom && ui.motion() && !name.equals("intro") && !name.equals("doom-seal")) {
+        if (ui.doom && !name.equals("intro") && !name.equals("doom-seal") && !name.equals("player")) {
             doom.addAmbient(viewport);
         }
         getWindow().setStatusBarColor(ui.background());
@@ -124,10 +127,66 @@ public final class MainActivity extends Activity {
         setContentView(viewport);
     }
 
-    void setBody(View view) {
-        body.removeAllViews();
-        body.addView(view, new FrameLayout.LayoutParams(MATCH, MATCH));
+    private void navigate(String name, Runnable onBack) {
+        if (current.equals("player") && !name.equals("player")) player.close();
+        if (current.equals("intro") && !name.equals("intro")) doom.releaseIntro();
+        hideKeyboard();
+        generation++;
+        current = name;
+        back = onBack;
     }
+
+    void setBody(View view) {
+        setBody(body, view);
+    }
+
+    void setBody(FrameLayout target, View view) {
+        target.removeAllViews();
+        target.addView(view, new FrameLayout.LayoutParams(MATCH, MATCH));
+    }
+
+    boolean tab(String name, Runnable onBack) {
+        FrameLayout target = tabs.get(name);
+        boolean first = target == null;
+        if (tabViewport == null) {
+            shell(name, onBack);
+            tabViewport = viewport;
+            tabLayout = layout;
+            tabs.put(name, body);
+            return true;
+        }
+        if (!first && viewport == tabViewport && current.equals(name) && body == target) {
+            back = onBack;
+            return false;
+        }
+        navigate(name, onBack);
+        if (first) {
+            target = new FrameLayout(this);
+            tabs.put(name, target);
+        }
+        boolean reattach = viewport != tabViewport;
+        viewport = tabViewport;
+        layout = tabLayout;
+        body = target;
+        if (layout.getChildAt(1) != target) {
+            layout.removeViewAt(1);
+            layout.addView(target, 1, new LinearLayout.LayoutParams(MATCH, 0, 1));
+        }
+        updateDock((LinearLayout) layout.getChildAt(2), name);
+        if (reattach) setContentView(viewport);
+        return first;
+    }
+
+    void invalidateTab(String name) { tabs.remove(name); }
+
+    void clearTabs() {
+        catalogue.clearTabViews();
+        tabs.clear();
+        tabViewport = null;
+        tabLayout = null;
+    }
+
+    boolean retainsTab(FrameLayout target) { return tabs.containsValue(target); }
 
     void topBar(String title, Runnable onBack) {
         LinearLayout header = ui.row();
@@ -166,10 +225,11 @@ public final class MainActivity extends Activity {
         ui.pad(nav, 5, 1, 5, 1);
         nav.setBackground(ui.gradient(ui.doom ? 0xff203528 : 0xff28242f,
                 ui.doom ? 0xff111d15 : 0xff17171d, 24, Design.STROKE));
-        addNav(nav, "Home", name.equals("home"), R.drawable.ic_home, catalogue::home);
-        addNav(nav, "Browse", name.equals("browse"), R.drawable.ic_browse, () -> catalogue.browse("All", false));
-        addNav(nav, "Search", name.equals("search"), R.drawable.ic_search, () -> catalogue.browse("All", true));
-        addNav(nav, "Music", name.equals("music"), R.drawable.ic_music, music::show);
+        addNav(nav, "Home", "home", R.drawable.ic_home, catalogue::home);
+        addNav(nav, "Browse", "browse", R.drawable.ic_browse, () -> catalogue.openBrowse(false));
+        addNav(nav, "Search", "search", R.drawable.ic_search, () -> catalogue.openBrowse(true));
+        addNav(nav, "Music", "music", R.drawable.ic_music, music::show);
+        updateDock(nav, name);
         LinearLayout.LayoutParams dock = new LinearLayout.LayoutParams(MATCH, ui.dp(58));
         dock.setMargins(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(8));
         layout.addView(nav, dock);
@@ -203,20 +263,32 @@ public final class MainActivity extends Activity {
         return control;
     }
 
-    private void addNav(LinearLayout nav, String title, boolean active, int icon, Runnable action) {
-        int tint = active ? ui.accent() : 0xffd4cdd8;
+    private void addNav(LinearLayout nav, String title, String route, int icon, Runnable action) {
         LinearLayout item = ui.column();
         item.setGravity(Gravity.CENTER);
+        item.setTag(route);
         item.setContentDescription(title);
-        item.setSelected(active);
         item.setFocusable(true);
-        if (active) item.setBackground(ui.fill(ui.doom ? 0x226bf8a1 : 0x22ff587c, 20));
-        ui.centered(item, ui.icon(icon, tint), 22, 22, 0);
-        TextView caption = ui.text(title, 11, tint, active);
+        ui.centered(item, ui.icon(icon, 0), 22, 22, 0);
+        TextView caption = ui.text(title, 11, Design.WHITE, false);
         caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         ui.centered(item, caption, WRAP, WRAP, 3);
         item.setOnClickListener(view -> action.run());
         nav.addView(item, new LinearLayout.LayoutParams(0, MATCH, 1));
+    }
+
+    private void updateDock(LinearLayout nav, String route) {
+        for (int i = 0; i < nav.getChildCount(); i++) {
+            LinearLayout item = (LinearLayout) nav.getChildAt(i);
+            boolean active = route.equals(item.getTag());
+            int tint = active ? ui.accent() : 0xffd4cdd8;
+            item.setSelected(active);
+            item.setBackground(active ? ui.fill(ui.doom ? 0x226bf8a1 : 0x22ff587c, 20) : null);
+            ((ImageView) item.getChildAt(0)).setColorFilter(tint);
+            TextView caption = (TextView) item.getChildAt(1);
+            caption.setTextColor(tint);
+            caption.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        }
     }
 
     void loading(String label) {
@@ -281,6 +353,33 @@ public final class MainActivity extends Activity {
         submit(reads, generation, job, success, fail);
     }
 
+    <T> void fetchShared(Callable<T> job, Consumer<T> success, Consumer<Exception> fail) {
+        submit(reads, -1, job, success, fail);
+    }
+
+    <T> void fetchTab(FrameLayout target, Callable<T> job, Consumer<T> success, Consumer<Exception> fail) {
+        submit(reads, -1, job, value -> {
+            if (retainsTab(target)) success.accept(value);
+        }, error -> {
+            if (!retainsTab(target)) return;
+            if (signedIn() && error instanceof DekhopurApi.Failure
+                    && ((DekhopurApi.Failure) error).status == 401) expired();
+            else fail.accept(error);
+        });
+    }
+
+    <T> void fetchArtwork(Callable<T> job, Consumer<T> success, Consumer<Exception> fail) {
+        submit(artwork, -1, job, success, fail);
+    }
+
+    <T> void filterTab(FrameLayout target, Callable<T> job, Consumer<T> success, Consumer<Exception> fail) {
+        submit(filtering, -1, job, value -> {
+            if (retainsTab(target)) success.accept(value);
+        }, error -> {
+            if (retainsTab(target)) fail.accept(error);
+        });
+    }
+
     <T> void change(Callable<T> job, Consumer<T> success, Consumer<Exception> fail) {
         submit(writes, generation, job, success, fail);
     }
@@ -311,7 +410,7 @@ public final class MainActivity extends Activity {
 
     void hideKeyboard() {
         View focused = getCurrentFocus();
-        if (focused != null) {
+        if (focused instanceof EditText) {
             InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             if (keyboard != null) keyboard.hideSoftInputFromWindow(focused.getWindowToken(), 0);
             focused.clearFocus();
@@ -338,6 +437,7 @@ public final class MainActivity extends Activity {
 
     void toggleDoom() {
         String from = current;
+        clearTabs();
         ui.doom = !ui.doom;
         prefs.edit().putBoolean("doom", ui.doom).apply();
         doom.transition(() -> {
@@ -356,6 +456,13 @@ public final class MainActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
         player.configurationChanged(configuration);
+        if (tabViewport == null) return;
+        boolean visible = viewport == tabViewport;
+        String previous = current;
+        clearTabs();
+        if (!visible) return;
+        if (previous.equals("music")) music.show();
+        else if (!catalogue.restoreSection(previous)) catalogue.home();
     }
 
     @Override protected void onStop() {
@@ -368,10 +475,12 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         player.close();
         music.reset();
-        doom.releaseIntro();
+        doom.destroy();
         main.removeCallbacksAndMessages(null);
         destroyed = true;
         reads.shutdownNow();
+        artwork.shutdownNow();
+        filtering.shutdownNow();
         writes.shutdown();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         super.onDestroy();

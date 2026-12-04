@@ -17,7 +17,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 On Windows, use `gradlew.bat`. The minimum supported Android version is Android 6.0 (API 23). This command produces a debug-signed APK for direct installation. For distribution, use Android Studio's **Generate Signed App Bundle or APK** with an owner-controlled release keystore. Keep the keystore and its credentials outside the repository.
 
-GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output. **Dekhopur-Android-device-results** contains the emulator smoke test for family profile selection and Doom Mode. The test supplies its own account and catalogue fixtures.
+GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output. **Dekhopur-Android-device-results** contains the emulator smoke test for family profiles, Doom roots playback, tab reuse, and catalogue caching. The test supplies its own account and catalogue fixtures.
 
 ## Production contracts
 
@@ -35,7 +35,9 @@ Dekhopur's session and profile cookies are encrypted using Android Keystore and 
 
 ## Age of Doom
 
-Tap **Enter Doom** in the header. The APK bundles the official portrait and landscape intros, the Avengers: Doomsday poster, and the animated roots lock. The event banner and countdown are on Home. On Android 9 and later, the lock plays the original animated WebP. Older devices and reduced-motion mode show the bundled still. **Exit Doom** restores the standard theme, and the app remembers your selection across restarts.
+Tap **Enter Doom** in the header. The APK bundles the original portrait and landscape intros, hero and poster roots, side roots, the Avengers: Doomsday poster, and the animated roots lock. Home shows the event banner and countdown. On Android 9 and later, the roots grow when the teaser scrolls into view. Tap the teaser to replay the animation. Reduced-motion mode shows the bundled still. **Exit Doom** restores the standard theme, and the app remembers your selection across restarts.
+
+Home, Browse, Search and Music preserve their views and scroll positions while you switch tabs. Home, Browse and Search share a compact catalogue cache scoped to the signed-in account. The app loads visible poster rows on demand and runs artwork lookups independently of catalogue requests.
 
 ## Playback coverage
 

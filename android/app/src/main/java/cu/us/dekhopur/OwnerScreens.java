@@ -703,7 +703,7 @@ final class OwnerScreens {
 
     private void clearCatalogue() {
         titles = null;
-        app.catalogue.clear();
+        app.catalogue.invalidateCatalogue();
     }
 
     private void mutate(String route, JSONObject body, Consumer<Object> success) {

@@ -240,12 +240,13 @@ final class Design {
     void image(ImageView view, String source, String fallback, int width, int height) {
         Object model = source.isEmpty() ? null : source;
         var glide = Glide.with(view);
-        var request = glide.load(model).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+        var request = glide.load(model).diskCacheStrategy(DiskCacheStrategy.ALL)
                 .override(dp(width), dp(height)).centerCrop();
         if (!fallback.isEmpty() && !fallback.equals(source)) {
-            request.error(glide.load(fallback).override(dp(width), dp(height)).centerCrop());
+            request.error(glide.load(fallback).diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .override(dp(width), dp(height)).centerCrop());
         }
-        if (motion()) request = request.transition(DrawableTransitionOptions.withCrossFade(175));
+        if (width >= 300 && motion()) request = request.transition(DrawableTransitionOptions.withCrossFade(175));
         request.into(view);
     }
 

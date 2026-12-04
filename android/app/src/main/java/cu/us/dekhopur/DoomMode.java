@@ -4,17 +4,20 @@ import android.content.ContentResolver;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.DashPathEffect;
 import android.graphics.ImageDecoder;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
-import android.graphics.drawable.Animatable;
+import android.graphics.drawable.Animatable2;
 import android.graphics.drawable.AnimatedImageDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -28,7 +31,11 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
+import com.bumptech.glide.Glide;
+
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static cu.us.dekhopur.Design.MATCH;
 import static cu.us.dekhopur.Design.WRAP;
@@ -36,9 +43,12 @@ import static cu.us.dekhopur.Design.WRAP;
 @OptIn(markerClass = UnstableApi.class)
 final class DoomMode {
     private static final float[] RING_RADII = {1, .94f, .84f, .64f};
+    private static final int[] POSTER_ROOTS = {R.drawable.doom_poster1, R.drawable.doom_poster2,
+            R.drawable.doom_poster3, R.drawable.doom_poster4, R.drawable.doom_poster5, R.drawable.doom_poster6};
     private static final long DOOMSDAY = 1797445800000L;
     private final MainActivity app;
     private final Design ui;
+    private final ExecutorService decoder = Executors.newSingleThreadExecutor();
     private ExoPlayer intro;
     private PlayerView video;
     private Runnable timeout;
@@ -119,6 +129,7 @@ final class DoomMode {
         band.setClipToOutline(true);
         Seal circle = new Seal(false);
         band.addView(circle, ui.frame(240, 240, Gravity.CENTER_VERTICAL | Gravity.END));
+        art(layer(band, MATCH, 20, Gravity.BOTTOM, .75f), R.drawable.doom_horiz2, 960, 150);
         LinearLayout words = ui.column();
         ui.pad(words, 15, 15, 12, 12);
         ui.add(words, ui.eyebrow("DEKHOPUR • LIMITED EVENT"), 0);
@@ -152,13 +163,9 @@ final class DoomMode {
         ImageView movie = ui.image(8);
         movie.setScaleType(ImageView.ScaleType.FIT_CENTER);
         frame.addView(movie, ui.frame(MATCH, MATCH, Gravity.FILL));
-        com.bumptech.glide.Glide.with(movie).load(R.drawable.doom_doomsday).fitCenter().into(movie);
-        ImageView roots = ui.image(0);
-        roots.setBackground(null);
-        roots.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Glide.with(movie).load(R.drawable.doom_doomsday).fitCenter().override(1280, 489).into(movie);
+        RootsLayers roots = new RootsLayers();
         frame.addView(roots, ui.frame(MATCH, MATCH, Gravity.FILL));
-        com.bumptech.glide.Glide.with(roots).load(R.drawable.doom_roots_final).fitCenter().into(roots);
-        if (Build.VERSION.SDK_INT >= 28 && ui.motion()) animateRoots(roots);
         int posterHeight = Math.max(110, Math.min(300,
                 (app.getResources().getConfiguration().screenWidthDp - 30) * 584 / 1530));
         teaser.addView(frame, new LinearLayout.LayoutParams(MATCH, ui.dp(posterHeight)));
@@ -170,11 +177,7 @@ final class DoomMode {
         teaser.setOnClickListener(view -> {
             if (ui.motion()) frame.animate().scaleX(.98f).scaleY(.98f).setDuration(140)
                     .withEndAction(() -> frame.animate().scaleX(1).scaleY(1).setDuration(240).start()).start();
-            if (roots.getDrawable() instanceof Animatable) {
-                Animatable growing = (Animatable) roots.getDrawable();
-                growing.stop();
-                growing.start();
-            }
+            roots.replay();
             sealMessage.setText(System.currentTimeMillis() < DOOMSDAY
                     ? "Your time has not yet come. " + countdown()
                     : "Doomsday has arrived. Check the catalogue for availability.");
@@ -189,25 +192,50 @@ final class DoomMode {
         addMargins(feed, feature, 10);
     }
 
-    @androidx.annotation.RequiresApi(28)
-    private void animateRoots(ImageView image) {
-        int width = Math.min(1920, app.getResources().getDisplayMetrics().widthPixels);
-        app.fetch(() -> ImageDecoder.decodeDrawable(
-                ImageDecoder.createSource(app.getResources(), R.drawable.doom_roots_animation),
-                (decoder, info, source) -> decoder.setTargetSize(width, Math.max(1, width * 733 / 1920))), drawable -> {
-            if (!image.isAttachedToWindow()) return;
-            com.bumptech.glide.Glide.with(image).clear(image);
-            image.setImageDrawable(drawable);
-            if (drawable instanceof AnimatedImageDrawable) {
-                AnimatedImageDrawable animation = (AnimatedImageDrawable) drawable;
-                animation.setRepeatCount(0);
-                animation.start();
-                image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                    @Override public void onViewAttachedToWindow(View view) {}
-                    @Override public void onViewDetachedFromWindow(View view) { animation.stop(); }
-                });
-            }
-        }, ignored -> {});
+    ImageView posterLayer(FrameLayout parent) {
+        return layer(parent, MATCH, MATCH, Gravity.FILL, 1);
+    }
+
+    void bindPoster(ImageView image, String key) {
+        int resource = POSTER_ROOTS[(key.hashCode() & Integer.MAX_VALUE) % POSTER_ROOTS.length];
+        art(image, resource, 360, 540);
+    }
+
+    void decoratePoster(FrameLayout parent, String key) {
+        bindPoster(posterLayer(parent), key);
+    }
+
+    void decorateMediaTile(FrameLayout parent) {
+        art(posterLayer(parent), R.drawable.doom_poster3, 360, 540);
+    }
+
+    void decorateHero(FrameLayout parent) {
+        ImageView image = lowerFrame(parent);
+        image.setAlpha(.9f);
+        if (ui.motion()) parent.addView(new RootVein(), ui.frame(MATCH, 23, Gravity.BOTTOM));
+    }
+
+    ImageView lowerFrame(FrameLayout parent) {
+        ImageView image = layer(parent, MATCH, MATCH, Gravity.FILL, 1);
+        int resource = app.getResources().getConfiguration().screenWidthDp >= 650
+                ? R.drawable.doom_hero2 : R.drawable.doom_hero1;
+        art(image, resource, 1280, 720);
+        return image;
+    }
+
+    private ImageView layer(FrameLayout parent, int width, int height, int gravity, float opacity) {
+        ImageView image = new ImageView(app);
+        image.setScaleType(ImageView.ScaleType.FIT_XY);
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        image.setAlpha(opacity);
+        parent.addView(image, ui.frame(width, height, gravity));
+        return image;
+    }
+
+    private void art(ImageView image, int resource, int width, int height) {
+        if (Integer.valueOf(resource).equals(image.getTag())) return;
+        image.setTag(resource);
+        Glide.with(image).load(resource).dontTransform().override(width, height).into(image);
     }
 
     private void addMargins(LinearLayout parent, View view, int top) {
@@ -224,6 +252,10 @@ final class DoomMode {
     }
 
     void addAmbient(FrameLayout parent) {
+        int edge = Math.min(132, Math.round(app.getResources().getConfiguration().screenWidthDp * .24f));
+        art(layer(parent, edge, MATCH, Gravity.LEFT, .17f), R.drawable.doom_bg_left, 240, 768);
+        art(layer(parent, edge, MATCH, Gravity.RIGHT, .17f), R.drawable.doom_bg_right, 240, 768);
+        if (!ui.motion()) return;
         View spells = new View(app) {
             final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
             final Path shard = new Path();
@@ -268,6 +300,172 @@ final class DoomMode {
         video = null;
         if (intro != null) intro.release();
         intro = null;
+    }
+
+    void destroy() {
+        releaseIntro();
+        decoder.shutdownNow();
+    }
+
+    private final class RootsLayers extends FrameLayout {
+        private final ImageView still;
+        private final ImageView moving;
+        private final Rect visible = new Rect();
+        private final ViewTreeObserver.OnScrollChangedListener scroll = this::visibility;
+        private boolean requested;
+        private boolean playOnVisible = ui.motion();
+
+        RootsLayers() {
+            super(app);
+            still = layer(this, MATCH, MATCH, Gravity.FILL, 1);
+            art(still, R.drawable.doom_roots_final, 1152, 440);
+            moving = layer(this, MATCH, MATCH, Gravity.FILL, 1);
+            moving.setVisibility(INVISIBLE);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            getViewTreeObserver().addOnScrollChangedListener(scroll);
+            post(this::visibility);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            getViewTreeObserver().removeOnScrollChangedListener(scroll);
+            if (Build.VERSION.SDK_INT >= 28) stopAnimation();
+            super.onDetachedFromWindow();
+        }
+
+        @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            post(this::visibility);
+        }
+
+        @Override public void onWindowFocusChanged(boolean focused) {
+            super.onWindowFocusChanged(focused);
+            visibility();
+        }
+
+        void replay() {
+            if (!ui.motion()) return;
+            playOnVisible = true;
+            if (Build.VERSION.SDK_INT >= 28) stopAnimation();
+            visibility();
+        }
+
+        private void visibility() {
+            boolean onScreen = isShown() && hasWindowFocus() && getLocalVisibleRect(visible)
+                    && visible.height() >= Math.max(1, getHeight() / 3);
+            if (Build.VERSION.SDK_INT >= 28) {
+                if (onScreen && playOnVisible) startAnimation();
+                else if (!onScreen) stopAnimation();
+            } else if (onScreen && playOnVisible) {
+                playOnVisible = false;
+                still.animate().scaleX(1.025f).scaleY(1.025f).setDuration(460)
+                        .withEndAction(() -> still.animate().scaleX(1).scaleY(1).setDuration(460).start()).start();
+            }
+        }
+
+        @androidx.annotation.RequiresApi(28)
+        private void startAnimation() {
+            if (moving.getDrawable() instanceof AnimatedImageDrawable) {
+                AnimatedImageDrawable animation = (AnimatedImageDrawable) moving.getDrawable();
+                playOnVisible = false;
+                moving.setVisibility(VISIBLE);
+                still.setVisibility(INVISIBLE);
+                animation.start();
+                return;
+            }
+            if (requested || decoder.isShutdown()) return;
+            requested = true;
+            int width = Math.min(960, Math.max(1, getWidth()));
+            decoder.execute(() -> {
+                try {
+                    Drawable drawable = ImageDecoder.decodeDrawable(
+                            ImageDecoder.createSource(app.getResources(), R.drawable.doom_roots_animation),
+                            (spec, info, source) -> spec.setTargetSize(width, Math.max(1, width * 366 / 960)));
+                    if (!(drawable instanceof AnimatedImageDrawable)) return;
+                    app.main.post(() -> {
+                        AnimatedImageDrawable growing = (AnimatedImageDrawable) drawable;
+                        growing.setRepeatCount(0);
+                        growing.registerAnimationCallback(new Animatable2.AnimationCallback() {
+                            @Override public void onAnimationEnd(Drawable ended) {
+                                if (!growing.isRunning()) {
+                                    still.setVisibility(VISIBLE);
+                                    moving.setVisibility(INVISIBLE);
+                                }
+                            }
+                        });
+                        moving.setImageDrawable(growing);
+                        visibility();
+                    });
+                } catch (java.io.IOException | IllegalArgumentException unavailable) {
+                    android.util.Log.w("Dekhopur", "Could not decode the bundled Doom roots animation", unavailable);
+                }
+            });
+        }
+
+        @androidx.annotation.RequiresApi(28)
+        private void stopAnimation() {
+            if (moving.getDrawable() instanceof AnimatedImageDrawable) {
+                AnimatedImageDrawable animation = (AnimatedImageDrawable) moving.getDrawable();
+                if (animation.isRunning()) animation.stop();
+            }
+            still.setVisibility(VISIBLE);
+            moving.setVisibility(INVISIBLE);
+        }
+    }
+
+    private final class RootVein extends View {
+        private static final int PHASES = 40;
+        private final Path root = new Path();
+        private final Path branches = new Path();
+        private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final DashPathEffect[] phases = new DashPathEffect[PHASES];
+
+        RootVein() {
+            super(app);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            line.setStyle(Paint.Style.STROKE);
+            line.setStrokeCap(Paint.Cap.ROUND);
+            root.moveTo(0, 18);
+            root.cubicTo(12, 4, 25, 30, 40, 18);
+            root.cubicTo(55, 6, 68, 5, 82, 18);
+            root.cubicTo(96, 31, 110, 31, 125, 18);
+            root.cubicTo(140, 5, 150, 5, 165, 18);
+            root.cubicTo(180, 31, 188, 30, 200, 18);
+            for (float[] twig : new float[][]{{40, 30, 8, 22, 2}, {40, 48, 27, 58, 35},
+                    {82, 91, 7, 105, 2}, {125, 115, 28, 104, 34}, {165, 175, 8, 185, 2}}) {
+                branches.moveTo(twig[0], 18);
+                branches.quadTo(twig[1], twig[2], twig[3], twig[4]);
+            }
+            for (int i = 0; i < PHASES; i++) phases[i] = new DashPathEffect(new float[]{9, 55}, 64f * i / PHASES);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            canvas.save();
+            canvas.scale(getWidth() / 200f, getHeight() / 36f);
+            line.setPathEffect(null);
+            line.setColor(0xff15291c);
+            line.setStrokeWidth(5);
+            canvas.drawPath(root, line);
+            line.setColor(0xff294d32);
+            line.setStrokeWidth(2);
+            canvas.drawPath(branches, line);
+            line.setColor(0xff4e8057);
+            line.setStrokeWidth(1.6f);
+            canvas.drawPath(root, line);
+            line.setColor(0xe6a4efae);
+            line.setStrokeWidth(1.4f);
+            line.setPathEffect(phases[PHASES - 1 - (int) ((SystemClock.uptimeMillis() % 5000) * PHASES / 5000)]);
+            canvas.drawPath(root, line);
+            canvas.restore();
+            if (isShown() && hasWindowFocus()) postInvalidateDelayed(42);
+        }
+
+        @Override public void onWindowFocusChanged(boolean focused) {
+            super.onWindowFocusChanged(focused);
+            if (focused) invalidate();
+        }
     }
 
     private final class Seal extends View {
