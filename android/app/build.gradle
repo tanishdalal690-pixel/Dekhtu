@@ -1,0 +1,4 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android { namespace 'cu.us.dekhopur'; compileSdk 35
+ defaultConfig { applicationId 'cu.us.dekhopur'; minSdk 23; targetSdk 35; versionCode 1; versionName '0.1.0' }
+}
