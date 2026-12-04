@@ -2,6 +2,7 @@ package cu.us.dekhopur;
 
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -12,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -39,6 +41,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.text.NumberFormat;
 import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
@@ -54,11 +57,22 @@ final class CatalogueScreens {
             "Hindi anime", "Donghua", "Indian movies", "Hollywood", "Marvel", "DC");
     private static final String[] FEATURED = {"tmdb-tv-127532", "tmdb-tv-85937", "tmdb-tv-1429",
             "tmdb-tv-37854", "tmdb-tv-31910", "tmdb-tv-95479", "tmdb-tv-114410", "tmdb-tv-13916", "tmdb-tv-30984"};
+    private static final CategoryCover[] BROWSE_COVERS = {
+            new CategoryCover("Marvel", "Marvel", "tmdb-movie-299534", 0xffb91c32),
+            new CategoryCover("Anime", "Anime", "tmdb-tv-127532", 0xff5145a6),
+            new CategoryCover("Movies", "Movies", "tmdb-movie-693134", 0xff176479),
+            new CategoryCover("DC", "DC", "tmdb-movie-155", 0xff153b78),
+            new CategoryCover("Bollywood", "Indian movies", "tmdb-movie-1291608", 0xffa74b20),
+            new CategoryCover("Hollywood", "Hollywood", "tmdb-movie-157336", 0xff78612a),
+            new CategoryCover("Recently added", "Recent", "", 0xff534187),
+            new CategoryCover("All titles", "All", "tmdb-tv-1429", 0xff41414b)
+    };
     private final MainActivity app;
     private final Design ui;
     private final Map<String, JSONObject> titleArt = new HashMap<>();
     private final Set<String> loadingTitleArt = new HashSet<>();
     private final JSONObject pinned;
+    private final BrowseDiscovery browseDiscovery;
     private CatalogueSnapshot catalogue;
     private final Map<FrameLayout, Consumer<CatalogueSnapshot>> catalogueObservers = new LinkedHashMap<>();
     private volatile int catalogueVersion;
@@ -67,6 +81,8 @@ final class CatalogueScreens {
     private long retryAfter;
     private JSONObject discovery;
     private boolean discoveryLoading;
+    private Integer importedAnime;
+    private boolean countingAnime;
     private Browse browsing;
     private Browse searching;
     private HomeFeed homeFeed;
@@ -85,6 +101,7 @@ final class CatalogueScreens {
             art = new JSONObject(bytes.toString("UTF-8"));
         } catch (Exception ignored) {}
         pinned = art;
+        browseDiscovery = new BrowseDiscovery(app.getAssets());
     }
 
     void clear() {
@@ -95,6 +112,8 @@ final class CatalogueScreens {
         retryAfter = 0;
         discovery = null;
         discoveryLoading = false;
+        importedAnime = null;
+        countingAnime = false;
         titleArt.clear();
         loadingTitleArt.clear();
         clearProfileViews();
@@ -242,6 +261,7 @@ final class CatalogueScreens {
         for (String[] genre : GENRES) {
             chip(filters, genre[0], false, () -> {
                 browsing = new Browse("All", false);
+                browsing.categoryOpened = true;
                 browsing.genre = genre[0];
                 app.invalidateTab("browse");
                 browsing.show();
@@ -302,6 +322,7 @@ final class CatalogueScreens {
 
     void browse(String category, boolean search) {
         Browse screen = new Browse(category, search);
+        screen.categoryOpened = true;
         if (search) searching = screen;
         else browsing = screen;
         app.invalidateTab(search ? "search" : "browse");
@@ -401,19 +422,21 @@ final class CatalogueScreens {
 
         void updateRails() {
             List<Rail> visible = new ArrayList<>();
-            add(visible, "Continue Watching", history, false, true, () -> saved(true));
             JSONObject rankings = discovery == null ? new JSONObject() : discovery;
             List<JSONObject> movies = ranked(data.byId, rankings.optJSONArray("movies"), "tmdb-movie-");
             if (movies.size() < 5) movies = data.popular;
             List<JSONObject> anime = ranked(data.byId, rankings.optJSONArray("anime"), "tmdb-tv-");
             if (anime.size() < 5) anime = featured.stream().filter(CatalogueRules::anime).collect(Collectors.toList());
             add(visible, movies.size() < 10 ? "Top Movies" : "Top 10 Movies", movies, true, false, null);
-            add(visible, "Trending Anime", anime, false, false, null);
-            add(visible, "Popular Anime", ranked(data.byId, rankings.optJSONArray("popularAnime"), "tmdb-tv-"),
-                    false, false, null);
+            add(visible, "Continue Watching", history, false, true, () -> saved(true));
+            List<JSONObject> popularAnime = ranked(data.byId, rankings.optJSONArray("popularAnime"), "tmdb-tv-");
+            add(visible, "Popular Anime", popularAnime, false, false, null);
+            if (popularAnime.isEmpty()) add(visible, "Trending Anime", anime, false, false, null);
             collection(visible, "Marvel", "Marvel");
+            if (!popularAnime.isEmpty()) add(visible, "Trending Anime", anime, false, false, null);
             add(visible, "Recently added", data.recent, false, false, () -> {
                 browsing = new Browse("All", false);
+                browsing.categoryOpened = true;
                 browsing.order = "Recently added";
                 app.invalidateTab("browse");
                 browsing.show();
@@ -504,6 +527,11 @@ final class CatalogueScreens {
     private void rail(LinearLayout parent, String label, List<JSONObject> items, boolean ranked,
                       boolean resume, Runnable viewAll) {
         if (items.isEmpty()) return;
+        String metric = switch (label) {
+            case "Top 10 Movies" -> "TMDB weekly trends";
+            case "Popular Anime" -> "TMDB popularity";
+            default -> "";
+        };
         if (ui.doom) label = switch (label) {
             case "Top 10 Movies" -> "Doom’s Top 10";
             case "Top Movies" -> "Doom’s Selection";
@@ -513,7 +541,24 @@ final class CatalogueScreens {
         };
         LinearLayout header = ui.row();
         ui.pad(header, 15, 0, 12, 0);
-        header.addView(ui.heading(label, 20), new LinearLayout.LayoutParams(0, WRAP, 1));
+        LinearLayout labels = ui.row();
+        if (ui.doom && !metric.isEmpty()) {
+            View marker = new View(app);
+            marker.setBackgroundColor(0xff76b999);
+            LinearLayout.LayoutParams markerSize = new LinearLayout.LayoutParams(ui.dp(3), ui.dp(15));
+            markerSize.rightMargin = ui.dp(8);
+            labels.addView(marker, markerSize);
+        }
+        TextView heading = ui.heading(label, 20);
+        labels.addView(heading, new LinearLayout.LayoutParams(WRAP, WRAP));
+        if (!metric.isEmpty()) {
+            TextView source = ui.text(metric, 11, ui.doom ? 0xff8da598 : Design.MUTED, false);
+            source.setLetterSpacing(.06f);
+            LinearLayout.LayoutParams sourceSize = new LinearLayout.LayoutParams(0, WRAP, 1);
+            sourceSize.leftMargin = ui.dp(9);
+            labels.addView(source, sourceSize);
+        }
+        header.addView(labels, new LinearLayout.LayoutParams(0, WRAP, 1));
         if (viewAll != null) header.addView(ui.action("View all ›", ui.accent(), 0, 8, viewAll));
         ui.add(parent, header, 16);
         RecyclerView list = new RecyclerView(app);
@@ -581,10 +626,14 @@ final class CatalogueScreens {
             FrameLayout art = new FrameLayout(app);
             ImageView image = ui.image(8);
             art.addView(image, ui.frame(MATCH, MATCH, Gravity.FILL));
-            ImageView roots = ui.doom ? app.doom.posterLayer(art) : null;
+            ImageView roots = ui.doom && !resume ? app.doom.posterLayer(art) : null;
             TextView rank = ui.heading("", 44);
             if (ranked) {
-                rank.setShadowLayer(ui.dp(5), 0, ui.dp(2), Color.BLACK);
+                rank.setTextSize(58);
+                if (ui.doom) {
+                    rank.setTextColor(0x204db881);
+                    rank.setShadowLayer(ui.dp(1.5f), 0, 0, 0xffa1d6ba);
+                } else rank.setShadowLayer(ui.dp(5), 0, ui.dp(2), Color.BLACK);
                 ui.pad(rank, 5, 0, 0, 1);
                 art.addView(rank, ui.frame(WRAP, WRAP, Gravity.START | Gravity.BOTTOM));
             }
@@ -595,7 +644,7 @@ final class CatalogueScreens {
             TextView caption = ui.text("", 12, Design.WHITE, true);
             caption.setMaxLines(2);
             caption.setEllipsize(TextUtils.TruncateAt.END);
-            ui.add(card, caption, 6);
+            if (!ranked) ui.add(card, caption, 6);
             TextView time = ui.text("", 11, ui.accent(), false);
             if (resume) ui.add(card, time, 4);
             return new Holder(card, image, roots, caption, rank, time, width, height);
@@ -648,6 +697,7 @@ final class CatalogueScreens {
         final TextView title = ui.heading("", 34);
         final TextView tagline = ui.paragraph("");
         final LinearLayout dots = ui.row();
+        final TextView play;
         final int width = Math.min(620, app.getResources().getConfiguration().screenWidthDp);
         final int height = Math.min(348, Math.max(270, (int) (.75 * width)));
         int position;
@@ -659,9 +709,12 @@ final class CatalogueScreens {
         Hero(LinearLayout parent, List<JSONObject> featured) {
             this.parent = parent;
             this.featured = featured;
+            play = ui.action("▶ Play", Color.BLACK, 0xffeeeeef, 24,
+                    () -> detail(featured.get(position), CatalogueScreens.this::home));
         }
 
         void show() {
+            frame.setBackgroundColor(ui.background());
             frame.addView(image, ui.frame(MATCH, MATCH, Gravity.FILL));
             View fade = new View(app);
             fade.setBackground(new android.graphics.drawable.GradientDrawable(
@@ -670,23 +723,30 @@ final class CatalogueScreens {
             frame.addView(fade, ui.frame(MATCH, MATCH, Gravity.FILL));
             if (ui.doom) app.doom.decorateHero(frame);
             LinearLayout words = ui.column();
-            ui.pad(words, 18, 0, 18, 10);
+            ui.pad(words, 20, 0, 18, ui.doom ? 20 : 10);
+            if (ui.doom) title.setTextSize(Math.max(19, Math.min(28, width * .048f)));
             title.setMaxLines(2);
             title.setEllipsize(TextUtils.TruncateAt.END);
             title.setShadowLayer(ui.dp(8), 0, 0, Color.BLACK);
             logo.setScaleType(ImageView.ScaleType.FIT_START);
             logo.setBackground(null);
             words.addView(logo, new LinearLayout.LayoutParams(ui.dp(230), ui.dp(61)));
-            ui.add(words, title, 0);
+            if (ui.doom) ui.add(words, ui.eyebrow("MOVIES · ANIME · SERIES"), 0);
+            ui.add(words, title, ui.doom ? 6 : 0);
             tagline.setMaxLines(2);
             ui.add(words, tagline, 5);
-            TextView play = ui.action("▶  Play", Color.BLACK, 0xfff6f3f5, 24,
-                    () -> detail(featured.get(position), CatalogueScreens.this::home));
-            LinearLayout.LayoutParams playSize = new LinearLayout.LayoutParams(WRAP, ui.dp(45));
+            play.setTextSize(13);
+            LinearLayout.LayoutParams playSize = new LinearLayout.LayoutParams(WRAP, ui.dp(ui.doom ? 34 : 45));
             playSize.topMargin = ui.dp(9);
             words.addView(play, playSize);
-            ui.add(words, dots, 4);
+            if (!ui.doom) ui.add(words, dots, 4);
             frame.addView(words, ui.frame(MATCH, WRAP, Gravity.BOTTOM));
+            if (ui.doom) {
+                FrameLayout.LayoutParams paging = ui.frame(WRAP, WRAP, Gravity.BOTTOM | Gravity.END);
+                paging.rightMargin = ui.dp(8);
+                paging.bottomMargin = ui.dp(7);
+                frame.addView(dots, paging);
+            }
             parent.addView(frame, new LinearLayout.LayoutParams(MATCH, ui.dp(height)));
             frame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override public void onViewAttachedToWindow(View view) {
@@ -705,8 +765,10 @@ final class CatalogueScreens {
             logo.setVisibility(View.GONE);
             title.setVisibility(View.VISIBLE);
             title.setText(title(item));
-            tagline.setText(Json.first(CatalogueRules.year(item),
-                    anime(item) ? "Anime" : episodic(item) ? "Series" : "Movie"));
+            tagline.setText(episodic(item) ? "Series" : Json.first(CatalogueRules.year(item), "Movie"));
+            play.setText(episodic(item) ? "View episodes" : "▶ Play");
+            play.setBackground(ui.fill(episodic(item) ? (ui.doom ? 0xffaed6ba : 0xffeeeef0) : 0xffeeeeef,
+                    episodic(item) ? 8 : 24));
             JSONObject cached = titleArt.get(id(item));
             showArt(item, cached == null ? new JSONObject() : cached);
             if (frame.isAttachedToWindow()) requestArt(item);
@@ -718,7 +780,8 @@ final class CatalogueScreens {
                 dot.setContentDescription("Featured title " + (i + 1) + " of " + featured.size());
                 dot.setSelected(i == position);
                 ui.pad(dot, 0, 0, 0, 0);
-                int dotWidth = Math.min(38, Math.max(23, (width - 42) / featured.size()));
+                int dotWidth = ui.doom ? Math.min(23, Math.max(14, (width - 165) / featured.size()))
+                        : Math.min(38, Math.max(23, (width - 42) / featured.size()));
                 dots.addView(dot, new LinearLayout.LayoutParams(ui.dp(dotWidth), ui.dp(34)));
             }
             schedule();
@@ -768,7 +831,15 @@ final class CatalogueScreens {
             String source = Json.first(Json.str(preset, "url"), Json.str(data, "portrait"), Json.str(data, "url"), poster(item));
             if (!source.equals(imageSource)) {
                 imageSource = source;
-                ui.image(image, source, Json.first(Json.str(preset, "fallback"), poster(item)), width, height);
+                String fallback = Json.first(Json.str(preset, "fallback"), poster(item));
+                if (ui.doom) {
+                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    var glide = Glide.with(image);
+                    var request = glide.load(source).fitCenter().override(ui.dp(width), ui.dp(height));
+                    if (!fallback.equals(source)) request.error(glide.load(fallback).fitCenter()
+                            .override(ui.dp(width), ui.dp(height)));
+                    request.into(image);
+                } else ui.image(image, source, fallback, width, height);
             }
             String mark = Json.str(data, "logo");
             if (mark.startsWith("https://") && !mark.equals(logoSource)) {
@@ -810,6 +881,8 @@ final class CatalogueScreens {
         String year = "Any year";
         String query = "";
         String next = "";
+        boolean categoryOpened;
+        String discoveryFilter = "";
         private volatile int revision;
         private volatile int filterRevision;
         private Runnable debounce;
@@ -820,13 +893,21 @@ final class CatalogueScreens {
         private RecyclerView results;
         private TextView message;
         private TextView more;
+        private TextView filterButton;
+        private TextView heading;
+        private EditText field;
         private LinearLayout chips;
+        private LinearLayout categoryGrid;
+        private ScrollView categoryScroll;
+        private final Map<String, TextView> coverCounts = new HashMap<>();
+        private final List<CoverArt> coverArt = new ArrayList<>();
+        private final android.graphics.Rect visibleCover = new android.graphics.Rect();
         private FrameLayout target;
 
         Browse(String type, boolean search) { this.type = type; this.search = search; }
 
         void show() {
-            if (app.tab(search ? "search" : "browse", CatalogueScreens.this::home)) {
+            if (app.tab(search ? "search" : "browse", this::back)) {
                 target = app.body;
                 LinearLayout panel = render();
                 FrameLayout destination = target;
@@ -834,6 +915,11 @@ final class CatalogueScreens {
                     if (destination != target) return;
                     base = snapshot;
                     if (panel.getParent() != destination) app.setBody(destination, panel);
+                    if (!search) {
+                        paintCategoryGrid();
+                        loadImportedAnime();
+                        loadDiscoverySections(snapshot);
+                    }
                     apply(false);
                 });
             } else {
@@ -843,20 +929,43 @@ final class CatalogueScreens {
 
         private LinearLayout render() {
             LinearLayout panel = ui.column();
-            LinearLayout heading = ui.row();
-            ui.pad(heading, 14, 8, 12, 2);
-            heading.addView(ui.heading(search ? "Search" : "Explore the catalogue", 24),
-                    new LinearLayout.LayoutParams(0, WRAP, 1));
-            heading.addView(ui.action("Filters", ui.accent(), 0x12ffffff, 21, this::filters));
-            panel.addView(heading);
-            LinearLayout searchBar = ui.column();
-            ui.pad(searchBar, 14, 0, 14, 0);
-            EditText field = ui.field("Search catalogue", query, 100, false);
-            field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
-            ui.add(searchBar, field, 5);
-            ui.add(panel, searchBar, 0);
             chips = chips(panel);
             paintChips();
+            LinearLayout headingRow = ui.row();
+            ui.pad(headingRow, 20, 18, 20, 6);
+            heading = ui.heading(search ? "Search" : "Explore the catalogue", 23);
+            headingRow.addView(heading, new LinearLayout.LayoutParams(0, WRAP, 1));
+            filterButton = ui.action("Filters", ui.accent(), 0x12ffffff, 21, this::filters);
+            headingRow.addView(filterButton);
+            panel.addView(headingRow);
+            LinearLayout searchBar = ui.column();
+            ui.pad(searchBar, 20, 0, 20, 0);
+            field = ui.field("Search catalogue", query, 100, false);
+            android.graphics.drawable.Drawable magnifier = app.getDrawable(R.drawable.ic_search);
+            if (magnifier != null) {
+                magnifier.setTint(0xffa5aaa8);
+                magnifier.setBounds(0, 0, ui.dp(18), ui.dp(18));
+                field.setCompoundDrawables(magnifier, null, null, null);
+                field.setCompoundDrawablePadding(ui.dp(13));
+            }
+            field.setTextSize(16);
+            int fieldTop = ui.doom ? 0xff212522 : 0xff232026;
+            int fieldBottom = ui.doom ? 0xff121614 : 0xff151218;
+            field.setBackground(ui.gradient(fieldTop, fieldBottom, 30, 0x50ffffff));
+            field.setOnFocusChangeListener((view, focused) -> field.setBackground(
+                    ui.gradient(fieldTop, fieldBottom, 30, focused ? ui.accent() : 0x50ffffff)));
+            ui.pad(field, 15, 15, 15, 15);
+            field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+            ui.add(searchBar, field, 15);
+            ui.add(panel, searchBar, 0);
+            categoryGrid = ui.column();
+            ui.pad(categoryGrid, 20, 0, 20, 26);
+            categoryScroll = ui.scroll(categoryGrid);
+            panel.addView(categoryScroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
+            categoryScroll.setVisibility(View.GONE);
+            categoryScroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> loadCoverArt());
+            categoryScroll.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop,
+                                                      oldRight, oldBottom) -> loadCoverArt());
             message = ui.paragraph("Loading catalogue…");
             ui.pad(message, 15, 0, 15, 0);
             ui.add(panel, message, 8);
@@ -891,10 +1000,189 @@ final class CatalogueScreens {
             return panel;
         }
 
+        private boolean landing() {
+            return !search && !categoryOpened && type.equals("All") && query.trim().isEmpty();
+        }
+
+        private void back() {
+            if (search || landing()) {
+                home();
+                return;
+            }
+            categoryOpened = false;
+            type = "All";
+            order = "Catalogue order";
+            genre = "All genres";
+            language = "All languages";
+            year = "Any year";
+            discoveryFilter = "";
+            field.setText("");
+            paintChips();
+            update(0);
+        }
+
+        private void paintCategoryGrid() {
+            categoryGrid.removeAllViews();
+            coverCounts.clear();
+            coverArt.clear();
+            int height = app.getResources().getConfiguration().screenWidthDp <= 480 ? 130 : 150;
+            for (int first = 0; first < BROWSE_COVERS.length; first += 2) {
+                LinearLayout pair = ui.row();
+                for (int i = first; i < first + 2; i++) {
+                    CategoryCover cover = BROWSE_COVERS[i];
+                    JSONObject preferred = base.byId.get(cover.imageId);
+                    List<JSONObject> group = cover.filter.equals("Recent") ? base.browseRecent
+                            : cover.filter.equals("All") ? base.rows : base.rail(cover.filter);
+                    if (preferred == null) {
+                        preferred = group.stream().filter(row -> !Json.str(row, "poster_url").isEmpty())
+                                .findFirst().orElse(null);
+                    }
+                    TextView count = ui.text("", 13, Color.WHITE, false);
+                    coverCounts.put(cover.filter, count);
+                    View tile = cover(cover.label, cover.tint, preferred, count, () -> openCover(cover.filter));
+                    LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, ui.dp(height), 1);
+                    if (i == first + 1) size.leftMargin = ui.dp(12);
+                    pair.addView(tile, size);
+                }
+                ui.add(categoryGrid, pair, first == 0 ? 36 : 12);
+            }
+            updateCoverCounts();
+            categoryScroll.post(this::loadCoverArt);
+        }
+
+        private void loadDiscoverySections(CatalogueSnapshot snapshot) {
+            app.fetchTab(target, () -> browseDiscovery.build(snapshot.rows), sections -> {
+                if (base != snapshot) return;
+                for (BrowseDiscovery.Section section : sections) {
+                    if (section.tiles().isEmpty() && section.picks().isEmpty()) continue;
+                    ui.add(categoryGrid, ui.heading(section.name(), 19), 26);
+                    ui.add(categoryGrid, ui.paragraph(section.description()), 6);
+                    for (int i = 0; i < section.tiles().size(); i += 2) {
+                        LinearLayout pair = ui.row();
+                        for (int index = i; index < Math.min(i + 2, section.tiles().size()); index++) {
+                            BrowseDiscovery.Tile entry = section.tiles().get(index);
+                            BrowseDiscovery.Group group = entry.group;
+                            TextView count = ui.text(entry.count + " titles", 12, Color.WHITE, false);
+                            View tile = cover(group.label(), group.color(), entry.art, count,
+                                    () -> openDiscovery(group.id()));
+                            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, ui.dp(105), 1);
+                            if (index != i) size.leftMargin = ui.dp(12);
+                            pair.addView(tile, size);
+                        }
+                        if (pair.getChildCount() == 1) pair.addView(new View(app), new LinearLayout.LayoutParams(0, 1, 1));
+                        ui.add(categoryGrid, pair, 11);
+                    }
+                    if (!section.picks().isEmpty()) {
+                        LinearLayout picks = chips(categoryGrid);
+                        for (String name : section.picks()) chip(picks, name, false, () -> searchFrom(name));
+                    }
+                }
+                categoryScroll.post(this::loadCoverArt);
+            }, ignored -> {});
+        }
+
+        private void searchFrom(String value) {
+            if (searching == null) {
+                searching = new Browse("All", true);
+                searching.query = value;
+                searching.show();
+            } else {
+                searching.show();
+                searching.field.setText(value);
+            }
+        }
+
+        private void openDiscovery(String filter) {
+            categoryOpened = true;
+            discoveryFilter = filter;
+            type = "All";
+            order = "Catalogue order";
+            paintChips();
+            update(0);
+        }
+
+        private void loadCoverArt() {
+            if (categoryScroll == null || !categoryScroll.isShown() || !categoryScroll.isAttachedToWindow()) return;
+            for (CoverArt request : coverArt) {
+                if (request.started || !request.image.getGlobalVisibleRect(visibleCover)) continue;
+                request.started = true;
+                ui.image(request.image, poster(request.title), fallback(request.title), request.width, 150);
+            }
+        }
+
+        private View cover(String label, int tint, JSONObject cover, TextView count, Runnable open) {
+            FrameLayout tile = new FrameLayout(app);
+            tile.setBackground(ui.gradient(tint, 0xff101015, 16, 0x44ffffff));
+            tile.setClipToOutline(true);
+            if (cover != null) {
+                int width = Math.max(90, Math.round((app.getResources().getConfiguration().screenWidthDp - 52) * .34f));
+                ImageView image = ui.image(0);
+                tile.addView(image, ui.frame(width, MATCH, Gravity.END));
+                coverArt.add(new CoverArt(image, cover, width));
+                View shade = new View(app);
+                shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{tint, tint & 0x66ffffff, 0x00000000}));
+                tile.addView(shade, ui.frame(width, MATCH, Gravity.END));
+            }
+            View bottom = new View(app);
+            bottom.setBackground(ui.vertical(0x00000000, 0xb8101015, 0));
+            tile.addView(bottom, ui.frame(MATCH, MATCH, Gravity.FILL));
+            if (ui.doom) app.doom.decorateCategory(tile);
+            LinearLayout labels = ui.column();
+            ui.pad(labels, 12, 0, 8, 12);
+            ui.add(labels, ui.text(label, 17, Color.WHITE, true), 0);
+            ui.add(labels, count, 3);
+            tile.addView(labels, ui.frame(MATCH, WRAP, Gravity.BOTTOM));
+            tile.setOnClickListener(view -> open.run());
+            tile.setFocusable(true);
+            return tile;
+        }
+
+        private void openCover(String category) {
+            categoryOpened = true;
+            type = category.equals("Recent") ? "All" : category;
+            order = category.equals("Recent") ? "Recently added" : "Catalogue order";
+            discoveryFilter = category.equals("Recent") ? "recent" : "";
+            query = "";
+            field.setText("");
+            paintChips();
+            update(0);
+        }
+
+        private void updateCoverCounts() {
+            if (base == null || coverCounts.isEmpty()) return;
+            for (Map.Entry<String, TextView> cover : coverCounts.entrySet()) {
+                String key = cover.getKey();
+                int count = key.equals("All") ? base.rows.size() : key.equals("Recent")
+                        ? base.browseRecent.size() : base.count(key);
+                if (importedAnime != null && (key.equals("All") || key.equals("Anime"))) {
+                    cover.getValue().setText(NumberFormat.getIntegerInstance(Locale.forLanguageTag("en-IN"))
+                            .format((long) count + importedAnime) + " titles");
+                } else cover.getValue().setText(count + " titles");
+            }
+        }
+
+        private void loadImportedAnime() {
+            if (importedAnime != null || countingAnime) return;
+            countingAnime = true;
+            int version = catalogueVersion;
+            app.fetchShared(() -> Json.asObject(app.api.get("bulk-anime", "stats", "1")), result -> {
+                if (version != catalogueVersion) return;
+                countingAnime = false;
+                if (result.has("imported")) importedAnime = result.optInt("imported");
+                if (browsing != null) browsing.updateCoverCounts();
+            }, error -> {
+                if (version == catalogueVersion) countingAnime = false;
+            });
+        }
+
         private void paintChips() {
             chips.removeAllViews();
             for (String name : CATEGORIES) chip(chips, name, name.equals(type), () -> {
                 type = name;
+                categoryOpened = !name.equals("All");
+                discoveryFilter = "";
+                order = "Catalogue order";
                 paintChips();
                 update(0);
             });
@@ -917,8 +1205,9 @@ final class CatalogueScreens {
         }
 
         private boolean shouldFetch() {
-            return genre.equals("All genres") && language.equals("All languages")
-                    && (type.equals("Anime") || type.equals("All") && query.trim().length() >= 3)
+            return discoveryFilter.isEmpty() && genre.equals("All genres") && language.equals("All languages")
+                    && (type.equals("Anime") || type.equals("All") && (query.trim().length() >= 3
+                    || categoryOpened && query.trim().isEmpty()))
                     && (query.trim().isEmpty() || query.trim().length() >= 3);
         }
 
@@ -948,12 +1237,26 @@ final class CatalogueScreens {
 
         private void apply(boolean reset) {
             int filterTicket = ++filterRevision;
+            boolean landing = landing();
+            boolean categoriesVisible = landing && base != null;
+            categoryScroll.setVisibility(categoriesVisible ? View.VISIBLE : View.GONE);
+            results.setVisibility(landing ? View.GONE : View.VISIBLE);
+            message.setVisibility(categoriesVisible ? View.GONE : View.VISIBLE);
+            filterButton.setVisibility(landing ? View.GONE : View.VISIBLE);
+            heading.setText(search ? "Search" : "Explore the catalogue");
+            if (landing) {
+                if (categoriesVisible) categoryScroll.post(this::loadCoverArt);
+                more.setVisibility(View.GONE);
+                if (base == null) message.setText("Loading catalogue…");
+                return;
+            }
             String term = normalized(query);
             String category = type;
             String requestedGenre = genre;
             String originalLanguage = language;
             String requestedYear = year;
             String sort = order;
+            String collection = discoveryFilter;
             List<JSONObject> extra = new ArrayList<>(bulk);
             CatalogueSnapshot snapshot = base;
             List<JSONObject> catalogueRows = snapshot == null ? Collections.emptyList() : snapshot.rows;
@@ -961,10 +1264,13 @@ final class CatalogueScreens {
             app.filterTab(target, () -> {
                 if (filterTicket != filterRevision) return Collections.<JSONObject>emptyList();
                 Map<String, Result> matched = new LinkedHashMap<>();
+                Set<BrowseDiscovery.Group> groups = new HashSet<>();
                 for (List<JSONObject> list : Arrays.asList(catalogueRows, extra)) {
                     for (JSONObject row : list) {
                         if (filterTicket != filterRevision) return Collections.<JSONObject>emptyList();
-                        if (!category(row, category) || !genre(row, requestedGenre)) continue;
+                        if ((term.isEmpty() && !category(row, category)) || !genre(row, requestedGenre)) continue;
+                        if (collection.equals("recent") && (snapshot == null || !snapshot.isBrowseRecent(row))) continue;
+                        if (!browseDiscovery.matches(row, collection, groups)) continue;
                         if (!originalLanguage.equals("All languages")
                                 && !originalLanguage.equals(Json.str(row, "original_language"))) continue;
                         String release = year(row);
@@ -989,7 +1295,8 @@ final class CatalogueScreens {
                 }
                 if (reset && !wanted.isEmpty()) results.scrollToPosition(0);
                 String empty = snapshot == null ? "Loading catalogue…" : fetching ? "Searching anime…" : "No titles match your filters.";
-                message.setText(wanted.isEmpty() ? empty : wanted.size() + (wanted.size() == 1 ? " title" : " titles"));
+                message.setText(wanted.isEmpty() ? empty : term.isEmpty()
+                        ? wanted.size() + (wanted.size() == 1 ? " title" : " titles") : "Closest matches");
             }, error -> message.setText(app.explain(error)));
         }
 
@@ -1039,6 +1346,21 @@ final class CatalogueScreens {
             return spinner;
         }
     }
+
+    private static final class CoverArt {
+        final ImageView image;
+        final JSONObject title;
+        final int width;
+        boolean started;
+
+        CoverArt(ImageView image, JSONObject title, int width) {
+            this.image = image;
+            this.title = title;
+            this.width = width;
+        }
+    }
+
+    private record CategoryCover(String label, String filter, String imageId, int tint) {}
 
     private static final class Result {
         final JSONObject row;

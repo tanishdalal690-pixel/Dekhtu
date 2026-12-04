@@ -18,6 +18,8 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -164,6 +166,91 @@ public class DoomProfileSmokeTest {
             assertFalse(prefs.getBoolean("doom", true));
             assertTrue(profileSelected.get());
             assertEquals("Recreation should read the fresh on-disk catalogue", 1, titlesRequests.get());
+        } finally {
+            prefs.edit().remove("doom").apply();
+            app.api = original;
+        }
+    }
+
+    @Test public void browseOpensWebsiteStyleTitleEpisodesAndServerPicker() throws Exception {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        DekhopurApplication app = (DekhopurApplication) instrumentation.getTargetContext().getApplicationContext();
+        DekhopurApi original = app.api;
+        var prefs = app.getSharedPreferences("dekhopur", Context.MODE_PRIVATE);
+        String username = "layout-viewer-" + System.nanoTime();
+        String fixtureSid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        JSONObject series = Json.object("id", "tmdb-tv-700001", "title", "A test series",
+                "original_language", "en", "episode_count", 2, "release_date", "2025-01-01");
+        JSONObject movie = Json.object("id", "tmdb-movie-700002", "title", "A test movie",
+                "original_language", "en", "release_date", "2026-01-01", "created_at", System.currentTimeMillis(),
+                "video_url", "https://example.invalid/dekhopur.mp4");
+        OkHttpClient.Builder offline = new OkHttpClient.Builder().addInterceptor(chain -> {
+            Request request = chain.request();
+            Response.Builder reply = new Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK");
+            String body = switch (request.url().encodedPath()) {
+                case "/api/login" -> {
+                    reply.addHeader("Set-Cookie", "sid=" + fixtureSid + "; Path=/; Secure; HttpOnly; Max-Age=7200");
+                    yield "{}";
+                }
+                case "/api/me" -> Json.object("username", username, "role", "customer",
+                        "profile_selected", true).toString();
+                case "/api/titles" -> new JSONArray(java.util.Arrays.asList(series, movie)).toString();
+                case "/api/title" -> ("tmdb-tv-700001".equals(request.url().queryParameter("id")) ? series : movie).toString();
+                case "/api/title-extras" -> Json.object("description", "A description from the website catalogue.",
+                        "facts", new JSONArray().put("2026").put("Family"),
+                        "cast", new JSONArray().put(Json.object("name", "A cast member", "character", "Lead"))).toString();
+                case "/api/anime-metadata" -> Json.object("seasons", new JSONArray()
+                        .put(Json.object("number", 1, "name", "Season 1"))
+                        .put(Json.object("number", 2, "name", "Season 2"))).toString();
+                case "/api/anime-season" -> {
+                    int season = "2".equals(request.url().queryParameter("season")) ? 2 : 1;
+                    yield new JSONArray().put(Json.object("season", season, "episode", 1,
+                            "name", season == 1 ? "The opening" : "The return",
+                            "video_url", "https://example.invalid/episode.mp4")).toString();
+                }
+                case "/api/episodes", "/api/home-continue", "/api/mylist" -> "[]";
+                case "/api/home-art", "/api/home-discovery", "/api/bulk-anime", "/api/server-two" -> "{}";
+                default -> throw new IOException("Unexpected test route " + request.url().encodedPath());
+            };
+            return reply.body(ResponseBody.create(body, MediaType.get("application/json"))).build();
+        });
+        DekhopurApi api = new DekhopurApi(HttpUrl.get(DekhopurApi.SITE), new DekhopurApi.Store() {
+            @Override public String read() { return ""; }
+            @Override public void write(String value) {}
+        }, offline);
+        api.post("login", Json.object());
+        app.api = api;
+        prefs.edit().putBoolean("doom", true).commit();
+
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            UiDevice phone = UiDevice.getInstance(instrumentation);
+            get(phone, By.desc("Browse")).click();
+            get(phone, By.text("Explore the catalogue"));
+            get(phone, By.text("Bollywood"));
+            get(phone, By.desc("Search")).click();
+            get(phone, By.desc("A test series")).click();
+            get(phone, By.text("DEKHOPUR COLLECTION"));
+            get(phone, By.text("Episode 1 · The opening"));
+            get(phone, By.desc("Select season")).click();
+            get(phone, By.text("Season 2")).click();
+            get(phone, By.text("Episode 1 · The return")).click();
+            get(phone, By.text("Choose a server"));
+            get(phone, By.text("A test series · S2 E1"));
+            get(phone, By.text("Server 1"));
+            get(phone, By.text("Server 2"));
+            get(phone, By.text("Cancel")).click();
+            get(phone, By.text("Episode 1 · The return"));
+            scenario.onActivity(activity -> assertEquals("title", activity.current));
+
+            phone.pressBack();
+            get(phone, By.desc("A test movie")).click();
+            get(phone, By.text("▶ Play").enabled(true)).click();
+            get(phone, By.text("Choose a server"));
+            get(phone, By.text("Original Language"));
+            get(phone, By.text("Cancel")).click();
+            get(phone, By.text("Cast"));
+            scenario.onActivity(activity -> assertEquals("title", activity.current));
         } finally {
             prefs.edit().remove("doom").apply();
             app.api = original;

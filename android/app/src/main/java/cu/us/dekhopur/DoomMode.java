@@ -125,36 +125,44 @@ final class DoomMode {
 
     void addEvent(LinearLayout feed) {
         FrameLayout band = new FrameLayout(app);
-        band.setBackground(ui.gradient(0xff263e2c, 0xff080e0a, 11, 0xff41634e));
+        band.setBackground(ui.gradient(0xff19352a, 0xff080e0a, 9, 0x77568a70));
         band.setClipToOutline(true);
-        Seal circle = new Seal(false);
-        band.addView(circle, ui.frame(240, 240, Gravity.CENTER_VERTICAL | Gravity.END));
-        art(layer(band, MATCH, 20, Gravity.BOTTOM, .75f), R.drawable.doom_horiz2, 960, 150);
+        art(layer(band, MATCH, 18, Gravity.BOTTOM, .30f), R.drawable.doom_horiz2, 960, 150);
+        LinearLayout bandContent = ui.column();
+        ui.pad(bandContent, 11, 10, 11, 8);
+        LinearLayout top = ui.row();
+        top.addView(new Seal(false), new LinearLayout.LayoutParams(ui.dp(26), ui.dp(26)));
         LinearLayout words = ui.column();
-        ui.pad(words, 15, 15, 12, 12);
-        ui.add(words, ui.eyebrow("DEKHOPUR • LIMITED EVENT"), 0);
-        ui.add(words, ui.heading("THE AGE OF DOOM", 23), 4);
-        ui.add(words, ui.text("THE MULTIVERSE IS UNDER NEW RULE", 10, 0xffb6d5c3, true), 5);
-        TextView countdown = ui.text(countdown(), 15, 0xff9deab9, true);
-        countdown.setTypeface(android.graphics.Typeface.MONOSPACE);
-        ui.add(words, countdown, 8);
-        TextView explore = ui.action("EXPLORE ›", 0xffc5efd3, 0, 8, () -> app.catalogue.browse("All", false));
-        explore.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        ui.pad(explore, 0, 5, 0, 0);
-        ui.add(words, explore, 0);
-        band.addView(words, ui.frame(MATCH, WRAP, Gravity.CENTER_VERTICAL));
-        addMargins(feed, band, 8);
-        Runnable clock = new Runnable() {
-            @Override public void run() {
-                if (!band.isAttachedToWindow()) return;
-                countdown.setText(countdown());
-                app.main.postDelayed(this, 1000);
-            }
-        };
-        band.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View view) { app.main.post(clock); }
-            @Override public void onViewDetachedFromWindow(View view) { app.main.removeCallbacks(clock); }
-        });
+        ui.pad(words, 9, 0, 2, 0);
+        ui.add(words, ui.text("DEKHOPUR • LIMITED EVENT", 7, 0xffa5cbb6, true), 0);
+        TextView name = ui.text("THE AGE OF DOOM", 13, 0xffe2f0e5, true);
+        name.setLetterSpacing(.05f);
+        ui.add(words, name, 3);
+        ui.add(words, ui.text("THE MULTIVERSE IS UNDER NEW RULE", 7, 0xffa5cbb6, true), 3);
+        top.addView(words, new LinearLayout.LayoutParams(0, WRAP, 1));
+        TextView explore = ui.action("EXPLORE ›", 0xffd9e9df, 0, 8, () -> app.catalogue.openBrowse(false));
+        explore.setTextSize(9);
+        explore.setLetterSpacing(.09f);
+        ui.pad(explore, 4, 0, 0, 0);
+        top.addView(explore, new LinearLayout.LayoutParams(WRAP, ui.dp(32)));
+        bandContent.addView(top);
+        View divider = new View(app);
+        divider.setBackgroundColor(0x3b8ab49e);
+        LinearLayout.LayoutParams rule = new LinearLayout.LayoutParams(MATCH, ui.dp(1));
+        rule.topMargin = ui.dp(7);
+        bandContent.addView(divider, rule);
+        LinearLayout clockRow = ui.row();
+        clockRow.setGravity(Gravity.CENTER);
+        TextView clockLabel = ui.text("DOOMSDAY", 9, 0xffa5cbb6, true);
+        clockLabel.setLetterSpacing(.15f);
+        clockRow.addView(clockLabel);
+        TextView clock = clock("", 14);
+        LinearLayout.LayoutParams clockSize = new LinearLayout.LayoutParams(WRAP, WRAP);
+        clockSize.leftMargin = ui.dp(11);
+        clockRow.addView(clock, clockSize);
+        ui.add(bandContent, clockRow, 7);
+        band.addView(bandContent, ui.frame(MATCH, WRAP, Gravity.CENTER_VERTICAL));
+        addMargins(feed, band, 8, 20);
 
         LinearLayout teaser = ui.column();
         FrameLayout frame = new FrameLayout(app);
@@ -167,7 +175,7 @@ final class DoomMode {
         RootsLayers roots = new RootsLayers();
         frame.addView(roots, ui.frame(MATCH, MATCH, Gravity.FILL));
         int posterHeight = Math.max(110, Math.min(300,
-                (app.getResources().getConfiguration().screenWidthDp - 30) * 584 / 1530));
+                (app.getResources().getConfiguration().screenWidthDp - 72) * 584 / 1530));
         teaser.addView(frame, new LinearLayout.LayoutParams(MATCH, ui.dp(posterHeight)));
         ui.add(teaser, ui.eyebrow("SEALED BY DOOM • COMING SOON"), 5);
         TextView sealMessage = ui.text("", 12, 0xffa5d7b3, false);
@@ -189,7 +197,7 @@ final class DoomMode {
         LinearLayout feature = ui.column();
         ui.add(feature, teaser, 0);
         ui.add(feature, sealMessage, 4);
-        addMargins(feed, feature, 10);
+        addMargins(feed, feature, 28, 36);
     }
 
     ImageView posterLayer(FrameLayout parent) {
@@ -207,6 +215,17 @@ final class DoomMode {
 
     void decorateMediaTile(FrameLayout parent) {
         art(posterLayer(parent), R.drawable.doom_poster3, 360, 540);
+    }
+
+    void decorateCategory(FrameLayout parent) {
+        ImageView image = layer(parent, MATCH, MATCH, Gravity.FILL, 1);
+        image.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRect(Math.round(view.getWidth() * .71f), 0, view.getWidth(), view.getHeight());
+            }
+        });
+        image.setClipToOutline(true);
+        art(image, R.drawable.doom_hero1, 1280, 720);
     }
 
     void decorateHero(FrameLayout parent) {
@@ -238,10 +257,36 @@ final class DoomMode {
         Glide.with(image).load(resource).dontTransform().override(width, height).into(image);
     }
 
-    private void addMargins(LinearLayout parent, View view, int top) {
+    private void addMargins(LinearLayout parent, View view, int top, int side) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH, WRAP);
-        p.setMargins(ui.dp(15), ui.dp(top), ui.dp(15), 0);
+        int margin = Math.min(side, Math.round(app.getResources().getConfiguration().screenWidthDp * .085f));
+        p.setMargins(ui.dp(margin), ui.dp(top), ui.dp(margin), 0);
         parent.addView(view, p);
+    }
+
+    void addCountdownBar(LinearLayout layout) {
+        TextView text = clock("DOOMSDAY  •  ", 11);
+        text.setLetterSpacing(.06f);
+        text.setGravity(Gravity.CENTER);
+        text.setBackground(ui.gradient(0xff13251a, 0xff080f0b, 0, 0x51557e65));
+        layout.addView(text, new LinearLayout.LayoutParams(MATCH, ui.dp(24)));
+    }
+
+    private TextView clock(String prefix, int size) {
+        TextView text = ui.text(prefix + countdown(), size, 0xffb4e4c5, true);
+        text.setTypeface(android.graphics.Typeface.MONOSPACE);
+        Runnable clock = new Runnable() {
+            @Override public void run() {
+                if (!text.isAttachedToWindow()) return;
+                text.setText(prefix + countdown());
+                app.main.postDelayed(this, 1000);
+            }
+        };
+        text.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) { app.main.post(clock); }
+            @Override public void onViewDetachedFromWindow(View view) { app.main.removeCallbacks(clock); }
+        });
+        return text;
     }
 
     static String countdown() {

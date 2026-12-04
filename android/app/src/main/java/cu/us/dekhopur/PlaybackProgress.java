@@ -85,6 +85,8 @@ final class PlaybackProgress {
 
     static String label(JSONObject row) {
         int seconds = Math.max(0, row.optInt("seconds"));
+        if (seconds == 0) return row.optInt("season") > 0
+                ? "S" + row.optInt("season") + " · E" + row.optInt("episode") + " · Last opened" : "Last opened";
         String time = seconds >= 3600
                 ? String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
                 : String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);

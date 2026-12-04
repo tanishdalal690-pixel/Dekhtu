@@ -12,10 +12,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -44,9 +46,12 @@ final class CatalogueSnapshot {
     final Map<JSONObject, String> normalizedTitles = new IdentityHashMap<>();
     final List<String> years;
     final List<JSONObject> recent;
+    final List<JSONObject> browseRecent = new ArrayList<>(30);
+    private final Set<String> browseRecentIds = new HashSet<>();
     final List<JSONObject> popular = new ArrayList<>();
     final int presentation;
     private final Map<String, List<JSONObject>> rails = new HashMap<>();
+    private final Map<String, Integer> counts = new HashMap<>();
 
     CatalogueSnapshot(List<JSONObject> rows, long savedAt) {
         this.rows = rows;
@@ -68,7 +73,10 @@ final class CatalogueSnapshot {
             }
             for (String key : COLLECTIONS) {
                 List<JSONObject> rail = rails.get(key);
-                if (rail.size() < RAIL_LIMIT && category(row, key)) rail.add(row);
+                if (category(row, key)) {
+                    if (rail.size() < RAIL_LIMIT) rail.add(row);
+                    counts.merge(key, 1, Integer::sum);
+                }
             }
             if (popular.size() < 10 && POPULAR_MOVIES.matcher(title).matches() && movie(row)) popular.add(row);
         }
@@ -77,9 +85,19 @@ final class CatalogueSnapshot {
         List<JSONObject> created = new ArrayList<>(rows);
         created.sort(Comparator.comparingLong((JSONObject row) -> row.optLong("created_at")).reversed());
         recent = new ArrayList<>(created.subList(0, Math.min(RAIL_LIMIT, created.size())));
+        for (JSONObject row : created) {
+            if (browseRecent.size() == 30 || row.optLong("created_at") <= 0) break;
+            if (!movie(row)) continue;
+            browseRecent.add(row);
+            browseRecentIds.add(id(row));
+        }
     }
 
     List<JSONObject> rail(String name) { return rails.getOrDefault(name, Collections.emptyList()); }
+
+    int count(String name) { return counts.getOrDefault(name, 0); }
+
+    boolean isBrowseRecent(JSONObject row) { return browseRecentIds.contains(id(row)); }
 
     boolean fresh() {
         long age = System.currentTimeMillis() - savedAt;

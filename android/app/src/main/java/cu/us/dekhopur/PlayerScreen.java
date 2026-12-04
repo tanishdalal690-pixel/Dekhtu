@@ -10,11 +10,13 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.Spinner;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -31,20 +33,21 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.TrackSelectionDialogBuilder;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import static cu.us.dekhopur.CatalogueRules.*;
 import static cu.us.dekhopur.Design.MATCH;
 import static cu.us.dekhopur.Design.WRAP;
+
+import cu.us.dekhopur.PlaybackServers.Source;
 
 @OptIn(markerClass = UnstableApi.class)
 final class PlayerScreen {
@@ -68,9 +71,8 @@ final class PlayerScreen {
     private JSONObject title = new JSONObject();
     private JSONObject chosen = new JSONObject();
     private JSONObject resume = new JSONObject();
-    private List<JSONObject> manualEpisodes = Collections.emptyList();
+    private EpisodeCatalogue episodes;
     private final Map<Integer, List<JSONObject>> allEpisodes = new LinkedHashMap<>();
-    private final Map<Integer, String> seasons = new LinkedHashMap<>();
     private String scope;
     private int season;
     private int sourceVersion;
@@ -79,7 +81,6 @@ final class PlayerScreen {
     private long lastSync;
     private boolean fullscreen;
     private boolean playingHistory;
-    private boolean metadataFailed;
     private Source active;
     private Runnable tick;
 
@@ -89,20 +90,30 @@ final class PlayerScreen {
     }
 
     void open(JSONObject item, JSONObject history, Runnable back) {
+        open(item, history, new JSONObject(), null, back);
+    }
+
+    void openSelection(JSONObject item, JSONObject episode, Source source, Runnable back) {
+        if (source.external()) {
+            external(item, episode, source);
+        } else {
+            open(item, new JSONObject(), episode, source, back);
+        }
+    }
+
+    private void open(JSONObject item, JSONObject history, JSONObject selection, Source source, Runnable back) {
         close();
         app.music.pause();
         playingHistory = history.optLong("updated_at") > 0;
         resume = history;
         title = item;
-        chosen = new JSONObject();
-        manualEpisodes = Collections.emptyList();
+        chosen = selection;
+        episodes = null;
         allEpisodes.clear();
-        seasons.clear();
-        season = 0;
+        season = selection.optInt("season");
         scope = PlaybackProgress.scope(app.identity);
         sourceVersion++;
         lastSync = 0;
-        metadataFailed = false;
         app.page("player", back);
         app.topBar(CatalogueRules.title(item), back);
         LinearLayout content = ui.column();
@@ -153,8 +164,16 @@ final class PlayerScreen {
         audioButton.setEnabled(false);
         subtitleButton.setEnabled(false);
         fullscreenButton.setEnabled(false);
+        if (source != null) {
+            updateEpisodeLabel();
+            serverButton.setEnabled(true);
+            start(source);
+            if (season > 0) loadEpisodes();
+            else addSupport();
+            return;
+        }
         app.fetch(() -> Json.asObject(app.api.get("title", "id", id(item))), full -> {
-            title = mergeTitle(item, full);
+            title = EpisodeCatalogue.merge(item, full);
             if (episodic(title) || history.optInt("season") > 0) loadEpisodes();
             else movie();
         }, error -> {
@@ -168,151 +187,86 @@ final class PlayerScreen {
         });
     }
 
-    private JSONObject mergeTitle(JSONObject original, JSONObject updated) {
-        JSONObject combined = new JSONObject();
-        for (JSONObject source : java.util.Arrays.asList(original, updated)) {
-            java.util.Iterator<String> keys = source.keys();
-            while (keys.hasNext()) {
-                String key = keys.next();
-                if (!source.isNull(key)) {
-                    try { combined.put(key, source.opt(key)); }
-                    catch (org.json.JSONException ignored) {}
-                }
-            }
-        }
-        return combined;
-    }
-
     private void movie() {
         chosen = new JSONObject();
         serverButton.setEnabled(true);
         screenMessage.setText("Choose a server");
         addSupport();
         String source = Json.str(title, "video_url");
-        if (!title.optBoolean("embed") && !MediaLinks.videoMime(source).isEmpty()) {
-            start(new Source("Server 1", "Original language", source, false, "primary", title));
+        if (playingHistory && !title.optBoolean("embed") && !MediaLinks.videoMime(source).isEmpty()) {
+            start(new Source("Server 1", "Original Language", source, false, "primary", title));
         } else {
             serverDialog();
         }
     }
 
     private void loadEpisodes() {
-        screenMessage.setText("Loading seasons…");
-        episodeTitle.setText("Episodes");
-        app.fetch(() -> {
-            List<JSONObject> direct;
-            JSONObject meta;
-            try { direct = Json.rows(app.api.get("episodes", "id", id(title))); }
-            catch (Exception ignored) { direct = Collections.emptyList(); }
-            try { meta = Json.asObject(app.api.get("anime-metadata", "id", id(title))); }
-            catch (Exception ignored) { meta = new JSONObject(); }
-            return new EpisodeData(direct, meta);
-        }, data -> {
-            manualEpisodes = data.direct;
-            for (JSONObject option : Json.rows(data.metadata.optJSONArray("seasons"))) {
-                int number = option.optInt("number");
-                if (number > 0) seasons.put(number, Json.first(Json.str(option, "name"), "Season " + number));
-            }
-            for (JSONObject episode : manualEpisodes) {
-                int number = episode.optInt("season");
-                if (number > 0) seasons.putIfAbsent(number, "Season " + number);
-            }
-            if (seasons.isEmpty() && data.metadata.length() == 0 && manualEpisodes.isEmpty()) {
-                metadataFailed = true;
-                screenMessage.setText("Episode metadata could not be loaded.");
-                ui.add(episodesPanel, ui.button("Retry seasons", this::retrySeasons), 8);
-                addSupport();
+        if (player == null) screenMessage.setText("Loading episodes…");
+        String key = id(title);
+        app.fetch(() -> EpisodeCatalogue.load(app.api, key), catalogue -> {
+            episodes = catalogue;
+            if (catalogue.seasons.isEmpty()) {
+                if (player == null && playingHistory && !Json.str(title, "video_url").isEmpty()) movie();
+                else {
+                    if (player == null) screenMessage.setText("No episodes available");
+                    addSupport();
+                }
                 return;
             }
-            if (seasons.isEmpty()) {
-                movie();
-                return;
-            }
-            LinearLayout seasonRow = ui.row();
-            seasonRow.addView(ui.heading("Episodes", 20), new LinearLayout.LayoutParams(0, WRAP, 1));
-            seasonRow.addView(ui.action("Choose season", ui.accent(), 0x12ffffff, 11, this::chooseSeason));
-            ui.add(episodesPanel, seasonRow, 0);
+            List<Integer> numbers = new ArrayList<>(catalogue.seasons.keySet());
+            Spinner seasonSelect = ui.seasonSelector(new ArrayList<>(catalogue.seasons.values()));
+            seasonSelect.setContentDescription("Select season");
+            ui.add(episodesPanel, ui.heading("Episodes", 21), 8);
+            ui.add(episodesPanel, seasonSelect, 11);
             episodeRows = ui.column();
-            ui.add(episodesPanel, episodeRows, 7);
+            ui.add(episodesPanel, episodeRows, 5);
             addSupport();
-            int requested = resume.optInt("season");
-            season = seasons.containsKey(requested) ? requested : seasons.keySet().stream().min(Integer::compareTo).orElse(1);
-            loadSeason(season, playingHistory);
+            int requested = season > 0 ? season : resume.optInt("season");
+            int selected = Math.max(0, numbers.indexOf(requested));
+            seasonSelect.setSelection(selected);
+            seasonSelect.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(android.widget.AdapterView<?> parent, View item,
+                                                     int position, long id) {
+                    int next = numbers.get(position);
+                    if (next != season) loadSeason(next, false);
+                }
+                @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            });
+            loadSeason(numbers.get(selected), playingHistory && player == null);
         }, error -> {
-            screenMessage.setText(app.explain(error));
-            ui.add(episodesPanel, ui.button("Retry seasons", this::retrySeasons), 8);
+            if (player == null) screenMessage.setText(app.explain(error));
+            ui.add(episodesPanel, ui.button("Retry episodes", () -> {
+                episodesPanel.removeAllViews();
+                loadEpisodes();
+            }), 8);
             addSupport();
         });
-    }
-
-    private void retrySeasons() {
-        episodesPanel.removeAllViews();
-        if (metadataFailed) metadataFailed = false;
-        loadEpisodes();
-    }
-
-    private void chooseSeason() {
-        List<Integer> options = new ArrayList<>(seasons.keySet());
-        Collections.sort(options);
-        String[] labels = options.stream().map(seasons::get).toArray(String[]::new);
-        new AlertDialog.Builder(app).setTitle("Choose season")
-                .setSingleChoiceItems(labels, options.indexOf(season), (dialog, selected) -> {
-                    dialog.dismiss();
-                    loadSeason(options.get(selected), false);
-                }).setNegativeButton("Cancel", null).show();
     }
 
     private void loadSeason(int value, boolean auto) {
         season = value;
         if (allEpisodes.containsKey(value)) {
-            renderEpisodes(value, allEpisodes.get(value), auto);
+            renderEpisodes(allEpisodes.get(value), auto);
             return;
         }
         episodeRows.removeAllViews();
-        ui.add(episodeRows, ui.paragraph("Loading " + seasons.get(value) + "…"), 8);
-        String key = id(title);
-        app.fetch(() -> Json.rows(app.api.get("anime-season", "id", key, "season", String.valueOf(value))),
-                remote -> {
-                    List<JSONObject> entries = mergeEpisodes(remote, value);
-                    allEpisodes.put(value, entries);
-                    if (season == value) renderEpisodes(value, entries, auto);
-                }, error -> {
-                    if (season != value) return;
-                    List<JSONObject> entries = mergeEpisodes(Collections.emptyList(), value);
-                    if (!entries.isEmpty()) renderEpisodes(value, entries, auto);
-                    else {
-                        episodeRows.removeAllViews();
-                        ui.add(episodeRows, ui.paragraph(app.explain(error)), 8);
-                        ui.add(episodeRows, ui.button("Retry episodes", () -> loadSeason(value, auto)), 8);
-                    }
-                });
+        ui.add(episodeRows, ui.paragraph("Loading episodes…"), 8);
+        EpisodeCatalogue catalogue = episodes;
+        app.fetch(() -> catalogue.episodes(value), entries -> {
+            allEpisodes.put(value, entries);
+            if (season == value) renderEpisodes(entries, auto);
+        }, error -> {
+            if (season != value) return;
+            episodeRows.removeAllViews();
+            ui.add(episodeRows, ui.paragraph(app.explain(error)), 8);
+            ui.add(episodeRows, ui.button("Retry episodes", () -> loadSeason(value, auto)), 8);
+        });
     }
 
-    private List<JSONObject> mergeEpisodes(List<JSONObject> remote, int requestedSeason) {
-        Map<Integer, JSONObject> byEpisode = new LinkedHashMap<>();
-        for (JSONObject episode : remote) byEpisode.put(episode.optInt("episode"), episode);
-        for (JSONObject local : manualEpisodes) {
-            if (local.optInt("season") != requestedSeason) continue;
-            int number = local.optInt("episode");
-            JSONObject metadata = byEpisode.get(number);
-            JSONObject merged = metadata == null ? local : mergeTitle(metadata, local);
-            if (!MediaLinks.videoMime(Json.str(local, "video_url")).isEmpty()) {
-                try { merged.put("embed", false); }
-                catch (org.json.JSONException ignored) {}
-            }
-            byEpisode.put(number, merged);
-        }
-        List<JSONObject> entries = new ArrayList<>(byEpisode.values());
-        entries.sort(Comparator.comparingInt(x -> x.optInt("episode")));
-        return entries;
-    }
-
-    private void renderEpisodes(int value, List<JSONObject> items, boolean auto) {
+    private void renderEpisodes(List<JSONObject> items, boolean auto) {
         episodeRows.removeAllViews();
-        ui.add(episodeRows, ui.eyebrow(seasons.get(value).toUpperCase(Locale.ROOT)), 5);
         if (player == null) screenMessage.setText(items.isEmpty() ? "No episodes available" : "Choose an episode");
-        // Large season listings are rendered in pages so native controls stay responsive.
-        appendEpisodes(items, 0);
+        if (!items.isEmpty()) appendEpisodes(items);
         if (auto) for (JSONObject episode : items) {
             if (episode.optInt("episode") != resume.optInt("episode")) continue;
             selectEpisode(episode, true);
@@ -320,159 +274,127 @@ final class PlayerScreen {
         }
     }
 
-    private void appendEpisodes(List<JSONObject> items, int offset) {
-        int limit = Math.min(items.size(), offset + 40);
-        for (int index = offset; index < limit; index++) {
-            JSONObject episode = items.get(index);
-            LinearLayout row = ui.row();
-            ui.pad(row, 5, 4, 6, 4);
-            ImageView art = ui.image(8);
-            FrameLayout thumbnail = new FrameLayout(app);
-            thumbnail.addView(art, ui.frame(MATCH, MATCH, Gravity.FILL));
-            if (ui.doom) app.doom.decorateMediaTile(thumbnail);
-            row.addView(thumbnail, new LinearLayout.LayoutParams(ui.dp(82), ui.dp(50)));
-            ui.image(art, Json.first(Json.str(episode, "thumbnail"), CatalogueScreens.poster(title)), "", 82, 50);
-            LinearLayout text = ui.column();
-            ui.pad(text, 12, 1, 4, 0);
-            ui.add(text, ui.text(episodeName(episode), 15, Design.WHITE, true), 0);
-            String description = Json.str(episode, "description");
-            if (!description.isEmpty()) {
-                TextView desc = ui.paragraph(description);
-                desc.setMaxLines(2);
-                desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                ui.add(text, desc, 4);
-            }
-            row.addView(text, new LinearLayout.LayoutParams(0, WRAP, 1));
-            row.setBackground(ui.gradient(ui.panel(), ui.background(), 10, Design.STROKE));
-            row.setOnClickListener(view -> selectEpisode(episode, false));
-            row.setFocusable(true);
-            ui.add(episodeRows, row, 6);
-        }
-        if (limit < items.size()) {
-            TextView more = ui.button("More episodes", () -> {});
-            more.setOnClickListener(view -> { episodeRows.removeView(more); appendEpisodes(items, limit); });
-            ui.add(episodeRows, more, 6);
-        }
+    private void appendEpisodes(List<JSONObject> items) {
+        RecyclerView rail = new RecyclerView(app);
+        rail.setLayoutManager(new LinearLayoutManager(app,
+                LinearLayoutManager.HORIZONTAL, false));
+        rail.setItemAnimator(null);
+        rail.setAdapter(new EpisodeRail(items));
+        episodeRows.addView(rail, new LinearLayout.LayoutParams(MATCH, ui.dp(155)));
+        int active = 0;
+        while (active < items.size() && !sameEpisode(items.get(active), chosen)) active++;
+        if (active < items.size()) rail.scrollToPosition(active);
     }
 
-    private String episodeName(JSONObject item) {
-        return "E" + item.optInt("episode") + "  " + Json.first(Json.str(item, "name"), "Episode");
+    private boolean sameEpisode(JSONObject first, JSONObject second) {
+        return first.optInt("season") == second.optInt("season")
+                && first.optInt("episode") == second.optInt("episode");
+    }
+
+    private final class EpisodeRail extends RecyclerView.Adapter<EpisodeRail.Card> {
+        final List<JSONObject> items;
+
+        EpisodeRail(List<JSONObject> items) { this.items = items; }
+
+        @Override public int getItemCount() { return items.size(); }
+
+        @Override public Card onCreateViewHolder(ViewGroup parent, int viewType) {
+            LinearLayout tile = ui.column();
+            RecyclerView.LayoutParams size =
+                    new RecyclerView.LayoutParams(ui.dp(155), MATCH);
+            size.rightMargin = ui.dp(12);
+            tile.setLayoutParams(size);
+            tile.setClipToOutline(true);
+            FrameLayout frame = new FrameLayout(app);
+            ImageView artwork = ui.image(0);
+            frame.addView(artwork, ui.frame(MATCH, MATCH, Gravity.FILL));
+            if (ui.doom) app.doom.decorateMediaTile(frame);
+            tile.addView(frame, new LinearLayout.LayoutParams(MATCH, ui.dp(87)));
+            LinearLayout labels = ui.column();
+            ui.pad(labels, 9, 8, 9, 5);
+            TextView number = ui.eyebrow("");
+            TextView name = ui.text("", 13, Design.WHITE, false);
+            name.setMaxLines(2);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            ui.add(labels, number, 0);
+            ui.add(labels, name, 4);
+            tile.addView(labels);
+            tile.setFocusable(true);
+            return new Card(tile, artwork, number, name);
+        }
+
+        @Override public void onBindViewHolder(Card card, int position) {
+            JSONObject episode = items.get(position);
+            card.itemView.setBackground(ui.gradient(ui.panel(), ui.background(), 13,
+                    sameEpisode(episode, chosen) ? ui.accent() : Design.STROKE));
+            card.number.setText("EPISODE " + episode.optInt("episode"));
+            card.name.setText(Json.str(episode, "name"));
+            ui.image(card.art, Json.str(episode, "thumbnail"), "", 155, 87);
+            card.itemView.setContentDescription(EpisodeCatalogue.label(episode));
+            card.itemView.setOnClickListener(view -> selectEpisode(episode, false));
+        }
+
+        final class Card extends RecyclerView.ViewHolder {
+            final ImageView art;
+            final TextView number;
+            final TextView name;
+
+            Card(View item, ImageView art, TextView number, TextView name) {
+                super(item);
+                this.art = art;
+                this.number = number;
+                this.name = name;
+            }
+        }
     }
 
     private void selectEpisode(JSONObject episode, boolean auto) {
+        String url = Json.str(episode, "video_url");
+        if (auto && !episode.optBoolean("embed") && !MediaLinks.videoMime(url).isEmpty()) {
+            playEpisode(episode, new Source("Server 1", "Original Language", url, false, "primary", episode));
+        } else {
+            PlaybackServers.show(app, title, episode, source -> {
+                if (source.external()) external(title, episode, source);
+                else playEpisode(episode, source);
+            });
+        }
+    }
+
+    private void updateEpisodeLabel() {
+        if (chosen.optInt("season") > 0) {
+            episodeTitle.setText("S" + chosen.optInt("season") + " · " + EpisodeCatalogue.label(chosen));
+        }
+    }
+
+    private void playEpisode(JSONObject episode, Source source) {
         saveCurrent(true);
         releasePlayer();
         chosen = episode;
         sourceVersion++;
         lastPosition = 0;
-        episodeTitle.setText("S" + episode.optInt("season") + "  " + episodeName(episode));
-        screenMessage.setVisibility(View.VISIBLE);
-        screenMessage.setText("Choose a server");
-        poster.setVisibility(View.VISIBLE);
-        stage.findViewWithTag("shade").setVisibility(View.VISIBLE);
+        updateEpisodeLabel();
         serverButton.setEnabled(true);
         audioButton.setEnabled(false);
         subtitleButton.setEnabled(false);
-        fullscreenButton.setEnabled(false);
-        caption.setText("");
-        if (auto && !episode.optBoolean("embed") && !MediaLinks.videoMime(Json.str(episode, "video_url")).isEmpty()) {
-            start(new Source("Server 1", "Original language", Json.str(episode, "video_url"), false, "primary", episode));
-        } else {
-            serverDialog();
-        }
+        start(source);
+        List<JSONObject> current = allEpisodes.get(season);
+        if (current != null) renderEpisodes(current, false);
     }
 
     private void serverDialog() {
         if (!serverButton.isEnabled()) return;
-        int ticket = ++sourceVersion;
-        JSONObject selected = chosen;
-        String id = id(title);
-        int s = selected.optInt("season");
-        int e = selected.optInt("episode");
-        boolean isEpisode = s > 0 && e > 0;
-        AlertDialog dialog = new AlertDialog.Builder(app).setTitle("Choose a server").setNegativeButton("Cancel", null).create();
-        LinearLayout list = ui.column();
-        ui.pad(list, 19, 6, 19, 10);
-        ui.add(list, ui.paragraph(isEpisode ? "Season " + s + "  •  Episode " + e : CatalogueRules.title(title)), 4);
-        JSONObject primary = isEpisode ? selected : title;
-        String main = Json.str(primary, "video_url");
-        String youtube = MediaLinks.youtubeId(main);
-        if (!primary.optBoolean("embed") && !MediaLinks.videoMime(main).isEmpty()) {
-            addSource(list, dialog, new Source("Server 1", "Original language", main, false, "primary", primary));
-        } else if (!youtube.isEmpty()) {
-            addSource(list, dialog, new Source("Open in YouTube", "Official video", MediaLinks.officialYouTube(youtube),
-                    true, "primary", primary));
-        } else {
-            ui.add(list, ui.paragraph(main.isEmpty() ? "Server 1 has no playback source."
-                    : "Server 1 uses an embedded provider. Native playback is unavailable."), 14);
-        }
-        if (isEpisode) {
-            serverOption(list, dialog, ticket, "Server 2", "server-two", "server2", id, s, e);
-            if (id.equals("tmdb-tv-60572") && s >= 23 && s <= 25) hindiOption(list, dialog, ticket, s, e);
-            else if (anime(title) && primary.optBoolean("embed")) {
-                ui.add(list, ui.paragraph("The website’s SUB / DUB embed has no direct native stream."), 11);
-            }
-        }
-        if (id.equals("yt-movie-bw-pathaan")) serverOption(list, dialog, ticket, "Server 3", "server-three", "primary", id, 0, 0);
-        dialog.setView(ui.scroll(list));
-        dialog.show();
-    }
-
-    private void serverOption(LinearLayout list, AlertDialog dialog, int ticket, String label, String route,
-                              String mode, String id, int season, int episode) {
-        TextView status = ui.paragraph("Checking " + label + "…");
-        ui.add(list, status, 11);
-        app.fetch(() -> Json.asObject(season > 0
-                        ? app.api.get(route, "id", id, "season", String.valueOf(season), "episode", String.valueOf(episode))
-                        : app.api.get(route, "id", id)), data -> {
-            if (!dialog.isShowing() || ticket != sourceVersion) return;
-            String url = Json.str(data, "url");
-            if (!data.optBoolean("available") || MediaLinks.https(url) == null) {
-                status.setText(label + " is unavailable for this title.");
-                return;
-            }
-            list.removeView(status);
-            boolean external = MediaLinks.videoMime(url).isEmpty();
-            addSource(list, dialog, new Source(label, external ? "Open authorized external provider" : "Native playback",
-                    url, external, mode, data));
-        }, error -> {
-            if (dialog.isShowing() && ticket == sourceVersion) status.setText(label + " could not be checked.");
+        PlaybackServers.show(app, title, chosen, source -> {
+            if (source.external()) external(title, chosen, source);
+            else start(source);
         });
     }
 
-    private void hindiOption(LinearLayout list, AlertDialog dialog, int ticket, int season, int episode) {
-        TextView status = ui.paragraph("Checking official Hindi episode…");
-        ui.add(list, status, 11);
-        app.fetch(() -> Json.asObject(app.api.get("pokemon-journeys", "season", String.valueOf(season),
-                "episode", String.valueOf(episode))), data -> {
-            if (!dialog.isShowing() || ticket != sourceVersion) return;
-            String url = MediaLinks.officialYouTube(Json.str(data, "video"));
-            if (!data.optBoolean("available") || url.isEmpty()) {
-                status.setText("Official Hindi episode unavailable.");
-                return;
-            }
-            list.removeView(status);
-            addSource(list, dialog, new Source("Play · Hindi", "Pokémon Asia Official · YouTube",
-                    url, true, "hindi", data));
-        }, error -> {
-            if (dialog.isShowing() && ticket == sourceVersion) status.setText("Official Hindi episode unavailable.");
-        });
-    }
-
-    private void addSource(LinearLayout list, AlertDialog dialog, Source source) {
-        ui.add(list, ui.button(source.name + "\n" + source.label, () -> {
-            dialog.dismiss();
-            if (source.external) {
-                if (openExternal(source.url)) {
-                    if (chosen.optInt("season") > 0) {
-                        int prior = resumePosition();
-                        PlaybackProgress.remember(app, scope, title, chosen, prior, source.mode, true, true);
-                    }
-                }
-            } else {
-                start(source);
-            }
-        }), 9);
+    private void external(JSONObject item, JSONObject episode, Source source) {
+        if (!openExternal(source.url())) return;
+        String profile = PlaybackProgress.scope(app.identity);
+        int position = PlaybackProgress.position(app, profile, id(item),
+                episode.optInt("season"), episode.optInt("episode"));
+        PlaybackProgress.remember(app, profile, item, episode, position, source.mode(), true, true);
     }
 
     private boolean openExternal(String url) {
@@ -490,7 +412,7 @@ final class PlayerScreen {
         saveCurrent(true);
         releasePlayer();
         app.music.pause();
-        String mime = MediaLinks.videoMime(source.url);
+        String mime = MediaLinks.videoMime(source.url());
         if (mime.isEmpty()) {
             screenMessage.setText("This source has no compatible native stream.");
             return;
@@ -502,7 +424,7 @@ final class PlayerScreen {
         stage.findViewWithTag("shade").setVisibility(View.GONE);
         screenMessage.setVisibility(View.GONE);
         fullscreenButton.setEnabled(true);
-        caption.setText(source.name + "  •  " + source.label);
+        caption.setText(source.name() + "  •  " + source.label());
         player = new ExoPlayer.Builder(app)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(new OkHttpDataSource.Factory(app.api.media)))
                 .build();
@@ -512,8 +434,8 @@ final class PlayerScreen {
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                 .setPreferredAudioLanguages(app.prefs.getString("audio:" + scope, "und"), "und").build());
         playerView.setPlayer(player);
-        MediaItem.Builder media = new MediaItem.Builder().setUri(source.url).setMimeType(mime);
-        List<MediaItem.SubtitleConfiguration> subtitles = subtitles(source.info);
+        MediaItem.Builder media = new MediaItem.Builder().setUri(source.url()).setMimeType(mime);
+        List<MediaItem.SubtitleConfiguration> subtitles = subtitles(source.info());
         if (!subtitles.isEmpty()) media.setSubtitleConfigurations(subtitles);
         int ticket = ++sourceVersion;
         JSONObject selected = chosen;
@@ -686,7 +608,7 @@ final class PlayerScreen {
         if (seconds < 1 || seconds == lastPosition && !flush) return;
         long now = SystemClock.elapsedRealtime();
         boolean sync = lastSync == 0 || now - lastSync >= 300_000L;
-        PlaybackProgress.remember(app, scope, title, chosen, seconds, active.mode, false, sync);
+        PlaybackProgress.remember(app, scope, title, chosen, seconds, active.mode(), false, sync);
         if (sync) lastSync = now;
         lastPosition = seconds;
     }
@@ -710,31 +632,4 @@ final class PlayerScreen {
         sourceVersion++;
     }
 
-    private static final class Source {
-        final String name;
-        final String label;
-        final String url;
-        final boolean external;
-        final String mode;
-        final JSONObject info;
-
-        Source(String name, String label, String url, boolean external, String mode, JSONObject info) {
-            this.name = name;
-            this.label = label;
-            this.url = url;
-            this.external = external;
-            this.mode = mode;
-            this.info = info;
-        }
-    }
-
-    private static final class EpisodeData {
-        final List<JSONObject> direct;
-        final JSONObject metadata;
-
-        EpisodeData(List<JSONObject> direct, JSONObject metadata) {
-            this.direct = direct;
-            this.metadata = metadata;
-        }
-    }
 }

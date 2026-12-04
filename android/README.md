@@ -17,7 +17,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 On Windows, use `gradlew.bat`. The minimum supported Android version is Android 6.0 (API 23). This command produces a debug-signed APK for direct installation. For distribution, use Android Studio's **Generate Signed App Bundle or APK** with an owner-controlled release keystore. Keep the keystore and its credentials outside the repository.
 
-GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output. **Dekhopur-Android-device-results** contains the emulator smoke test for family profiles, Doom roots playback, tab reuse, and catalogue caching. The test supplies its own account and catalogue fixtures.
+GitHub Actions runs these checks on Android branch updates and publishes **Dekhopur-Android-APK** with the verified APK and its SHA-256 checksum. **Dekhopur-Android-test-results** contains JUnit XML, HTML test results and lint output. **Dekhopur-Android-device-results** contains the emulator tests for family profiles, Doom roots playback, tab reuse, the Browse category grid, the title page, season switching, and the server picker. The test supplies its own account and catalogue fixtures.
 
 ## Production contracts
 
@@ -39,11 +39,13 @@ Tap **Enter Doom** in the header. The APK bundles the original portrait and land
 
 Home, Browse, Search and Music preserve their views and scroll positions while you switch tabs. Home, Browse and Search share a compact catalogue cache scoped to the signed-in account. The app loads visible poster rows on demand and runs artwork lookups independently of catalogue requests.
 
+The native Browse landing page uses the website’s artwork tiles, category order, and discovery collections. Title pages display the poster, synopsis, episodes and season dropdown, cast and related titles. Play and episode taps open the centered server picker over the title page. The native player has a horizontal episode rail and retains the selected season when reaching the player from a title.
+
 ## Playback coverage
 
 - Direct HTTPS HLS, DASH, MP4 and WebM play through Media3. Audio and subtitle menus expose tracks supplied by the current stream. The player gives supported standalone WebVTT, SRT and TTML subtitles to Media3 when the backend supplies them.
 - An official YouTube title or Hindi Pokémon Journeys episode opens its official link. A Server 2 source explicitly authorized by the Worker can also open its provider externally when it has no direct media URL.
-- Website-only embedded players and provider-only SUB/DUB mappings have no native playback contract in the Worker. They require a direct authorized stream or a supported native provider integration before they can play in the app. Availability is shown in the server picker.
+- The server picker shows website-only choices as unavailable when the Worker has no native playback contract. The app uses published direct streams, official YouTube links, and authorized alternate sources returned by the Worker.
 - Bulk anime entries are catalogue listings. Playback is offered when the Worker maps an entry to a published Dekhopur title. The Worker enforces provider availability, report limits, and owner operation permissions.
 
 ## Verification scope

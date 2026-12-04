@@ -221,6 +221,23 @@ final class Design {
         return view;
     }
 
+    Spinner seasonSelector(List<String> labels) {
+        Spinner view = selector(labels);
+        android.graphics.drawable.Drawable chevron = context.getDrawable(R.drawable.ic_chevron);
+        if (chevron != null) {
+            chevron.setTint(accent());
+            android.graphics.drawable.LayerDrawable background = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{gradient(0xff242427, 0xff17171b, 11, STROKE), chevron});
+            background.setLayerSize(1, dp(18), dp(18));
+            background.setLayerGravity(1, Gravity.END | Gravity.CENTER_VERTICAL);
+            background.setLayerInsetEnd(1, dp(13));
+            view.setBackground(background);
+        }
+        view.setMinimumHeight(dp(42));
+        pad(view, 12, 4, 34, 4);
+        return view;
+    }
+
     ImageView icon(int resource, int tint) {
         ImageView result = new ImageView(context);
         result.setImageResource(resource);

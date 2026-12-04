@@ -1,15 +1,14 @@
 package cu.us.dekhopur;
 
-import android.app.Dialog;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.view.Window;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -17,6 +16,9 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Collections;
 
 import static cu.us.dekhopur.CatalogueRules.*;
 import static cu.us.dekhopur.Design.MATCH;
@@ -27,10 +29,20 @@ final class TitleDetails {
     private final Design ui;
     private final JSONObject summary;
     private final Runnable back;
-    private final Dialog dialog;
     private final boolean bulk;
     private JSONObject title;
-    private ImageView backdrop;
+    private ImageView poster;
+    private ScrollView scroll;
+    private LinearLayout episodePanel;
+    private LinearLayout episodeRows;
+    private EpisodeCatalogue episodeCatalogue;
+    private final Map<Integer, List<JSONObject>> loadedSeasons = new HashMap<>();
+    private List<JSONObject> seasonEpisodes = Collections.emptyList();
+    private JSONObject selectedEpisode = new JSONObject();
+    private int displayedSeason;
+    private int renderedEpisodes;
+    private boolean loadingEpisodes;
+    private int page;
     private TextView description;
     private TextView facts;
     private TextView save;
@@ -38,7 +50,8 @@ final class TitleDetails {
     private TextView status;
     private LinearLayout extras;
     private boolean saved;
-    private boolean listChanged;
+    private boolean titleLoaded;
+    private JSONObject titleExtras;
 
     static void show(MainActivity app, JSONObject item, Runnable back) {
         new TitleDetails(app, item, back).show();
@@ -51,113 +64,271 @@ final class TitleDetails {
         title = item;
         this.back = back;
         bulk = id(item).startsWith("mal-anime-");
-        dialog = new Dialog(app);
     }
 
     private void show() {
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout card = ui.column();
-        card.setBackground(ui.gradient(ui.panel(), ui.background(), 23, Design.STROKE));
-        card.setClipToOutline(true);
-        FrameLayout header = new FrameLayout(app);
-        backdrop = ui.image(0);
-        header.addView(backdrop, ui.frame(MATCH, MATCH, Gravity.FILL));
-        ui.image(backdrop, CatalogueScreens.poster(title), CatalogueScreens.fallback(title), 700, 300);
-        View shade = new View(app);
-        shade.setBackground(ui.vertical(0x33000000, ui.background(), 0));
-        header.addView(shade, ui.frame(MATCH, MATCH, Gravity.FILL));
-        if (ui.doom) app.doom.lowerFrame(header);
-        LinearLayout banner = ui.column();
-        ui.pad(banner, 18, 7, 16, 13);
-        ui.add(banner, ui.eyebrow("DEKHOPUR COLLECTION"), 0);
-        ui.add(banner, ui.heading(CatalogueRules.title(title), 32), 6);
-        facts = ui.text(CatalogueRules.year(title), 13, Design.MUTED, true);
-        ui.add(banner, facts, 7);
-        header.addView(banner, ui.frame(MATCH, WRAP, Gravity.BOTTOM));
-        TextView close = ui.action("✕", Color.WHITE, 0x99000000, 40, dialog::dismiss);
-        close.setContentDescription("Close title details");
-        FrameLayout.LayoutParams closeSize = ui.frame(44, 44, Gravity.TOP | Gravity.END);
-        closeSize.topMargin = ui.dp(10);
-        closeSize.rightMargin = ui.dp(10);
-        header.addView(close, closeSize);
-        card.addView(header, new LinearLayout.LayoutParams(MATCH, ui.dp(240)));
+        app.page("title", back);
+        page = app.generation;
+        app.titleTools(() -> {
+            scroll = null;
+            episodeCatalogue = null;
+            episodeRows = null;
+            loadedSeasons.clear();
+            seasonEpisodes = Collections.emptyList();
+            loadingEpisodes = false;
+            show();
+        }, () -> SupportScreens.form(app, CatalogueRules.title(title), this::show));
+        if (ui.doom) app.doom.addCountdownBar(app.layout);
+        if (scroll != null) {
+            if (scroll.getParent() instanceof android.view.ViewGroup previous) previous.removeView(scroll);
+            app.setBody(scroll);
+            if (bulk) {
+                if (save.getVisibility() == View.VISIBLE) checkSaved();
+            } else {
+                loadingEpisodes = false;
+                loadTitle();
+            }
+            if (episodeCatalogue != null && displayedSeason > 0 && !loadedSeasons.containsKey(displayedSeason)) {
+                loadSeason(displayedSeason);
+            }
+            return;
+        }
         LinearLayout body = ui.column();
-        ui.pad(body, 16, 0, 16, 19);
-        description = ui.paragraph(Json.str(title, "description"));
+        ui.pad(body, 16, 6, 16, 35);
+        TextView backAction = ui.action("← Dekhopur", Color.WHITE, Color.TRANSPARENT, 8, back);
+        backAction.setTextSize(16);
+        backAction.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        ui.pad(backAction, 0, 0, 0, 0);
+        ui.add(body, backAction, 0);
+
+        int posterWidth = Math.max(92, Math.min(126,
+                Math.round(app.getResources().getConfiguration().screenWidthDp * .29f)));
+        FrameLayout artwork = new FrameLayout(app);
+        poster = ui.image(8);
+        artwork.addView(poster, ui.frame(MATCH, MATCH, Gravity.FILL));
+        ui.image(poster, CatalogueScreens.poster(title), CatalogueScreens.fallback(title), posterWidth,
+                Math.round(posterWidth * 1.5f));
+        if (ui.doom) app.doom.decorateMediaTile(artwork);
+        LinearLayout.LayoutParams artSize = new LinearLayout.LayoutParams(ui.dp(posterWidth),
+                ui.dp(posterWidth * 1.5f));
+        artSize.topMargin = ui.dp(10);
+        body.addView(artwork, artSize);
+        ui.add(body, ui.eyebrow("DEKHOPUR COLLECTION"), 9);
+        ui.add(body, ui.heading(CatalogueRules.title(title), 26), 14);
+        facts = ui.text(CatalogueRules.year(title), 11, ui.accent(), false);
+        ui.add(body, facts, 10);
+        description = ui.text(Json.str(title, "description"), 13, 0xffcccccf, false);
+        description.setLineSpacing(ui.dp(5), 1f);
         description.setVisibility(description.length() == 0 ? View.GONE : View.VISIBLE);
-        ui.add(body, description, 4);
-        LinearLayout actions = ui.row();
-        watch = ui.primary(episodic(title) ? "Episodes" : "▶ Play", () -> {
-            dialog.dismiss();
-            app.player.open(title, new JSONObject(), back);
-        });
-        actions.addView(watch, new LinearLayout.LayoutParams(0, WRAP, 1));
-        save = ui.button("+ My List", this::toggleSave);
-        LinearLayout.LayoutParams saveSize = new LinearLayout.LayoutParams(0, WRAP, 1);
-        saveSize.leftMargin = ui.dp(8);
-        actions.addView(save, saveSize);
-        save.setVisibility(bulk ? View.GONE : View.VISIBLE);
-        save.setEnabled(false);
-        watch.setVisibility(bulk ? View.GONE : View.VISIBLE);
-        ui.add(body, actions, 12);
+        ui.add(body, description, 13);
+
+        episodePanel = ui.column();
+        episodePanel.setVisibility(View.GONE);
+        ui.add(body, episodePanel, 0);
+        watch = ui.action("▶ Play", Color.BLACK, 0xffececec, 28, () -> openServers(selectedEpisode));
+        watch.setTextSize(14);
+        watch.setVisibility(bulk || episodic(title) ? View.GONE : View.VISIBLE);
+        watch.setEnabled(titleLoaded || !Json.str(title, "video_url").isEmpty());
+        LinearLayout.LayoutParams watchSize = new LinearLayout.LayoutParams(WRAP, ui.dp(46));
+        watchSize.topMargin = ui.dp(18);
+        body.addView(watch, watchSize);
+
         status = ui.text(bulk ? "Loading catalogue details…" : "", 13, ui.accent(), false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.add(body, status, 9);
+        ui.add(body, status, 8);
         extras = ui.column();
         ui.add(body, extras, 0);
-        ui.add(body, ui.action("Report an issue", ui.accent(), 0, 8, () -> {
-            dialog.dismiss();
-            SupportScreens.form(app, CatalogueRules.title(title), back);
-        }), 12);
-        ui.add(card, body, 0);
-        dialog.setContentView(ui.scroll(card));
-        int page = app.generation;
-        dialog.setOnDismissListener(ignored -> {
-            if (listChanged && page == app.generation && app.current.equals("saved")) app.catalogue.saved(false);
+        save = ui.button("+ My List", this::toggleSave);
+        save.setVisibility(bulk ? View.GONE : View.VISIBLE);
+        save.setEnabled(false);
+        ui.add(body, save, 20);
+        scroll = ui.scroll(body);
+        app.setBody(scroll);
+        scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
+            if (episodeRows != null && renderedEpisodes < seasonEpisodes.size()
+                    && y + scroll.getHeight() >= episodePanel.getTop() + episodePanel.getHeight() - ui.dp(400)) {
+                appendEpisodeRows();
+            }
         });
-        dialog.show();
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            int width = Math.min(app.getResources().getDisplayMetrics().widthPixels - ui.dp(16), ui.dp(650));
-            int height = Math.min((int) (app.getResources().getDisplayMetrics().heightPixels * .83), ui.dp(820));
-            window.setLayout(width, height);
-        }
         if (bulk) loadBulk();
         else loadTitle();
     }
 
+    private boolean visible() { return app.generation == page && app.current.equals("title"); }
+
     private void loadTitle() {
-        String id = id(summary);
-        app.fetch(() -> Json.asObject(app.api.get("title", "id", id)), item -> {
-            if (!dialog.isShowing()) return;
-            title = item;
-            if (description.length() == 0) describe(Json.str(item, "description"));
-            watch.setText(episodic(summary) || episodic(item) ? "Episodes" : "▶ Play");
-            if (episodic(summary) && !episodic(item)) title = summary;
-        }, ignored -> {});
-        app.fetch(() -> Json.asObject(app.api.get("title-extras", "id", id)), item -> {
-            if (!dialog.isShowing()) return;
-            describe(Json.str(item, "description"));
-            String art = Json.str(item, "backdrop");
-            if (!art.isEmpty()) ui.image(backdrop, art, CatalogueScreens.poster(summary), 740, 360);
-            showFacts(item.optJSONArray("facts"));
-            showCast(Json.rows(item.optJSONArray("cast")));
-            showRelated(Json.rows(item.optJSONArray("related")));
-        }, ignored -> {});
+        String key = id(summary);
+        if (!titleLoaded) {
+            app.fetch(() -> Json.asObject(app.api.get("title", "id", key)), item -> {
+                if (!visible()) return;
+                titleLoaded = true;
+                title = EpisodeCatalogue.merge(summary, item);
+                watch.setEnabled(true);
+                if (description.length() == 0) describe(Json.str(item, "description"));
+                if (episodic(title) && episodeCatalogue == null) {
+                    watch.setVisibility(View.GONE);
+                    loadEpisodes();
+                }
+            }, error -> {
+                if (episodic(summary)) loadEpisodes();
+                else status.setText(app.explain(error));
+            });
+        }
+        if (titleExtras == null) {
+            app.fetch(() -> Json.asObject(app.api.get("title-extras", "id", key)), item -> {
+                if (!visible()) return;
+                titleExtras = item;
+                paintExtras(item);
+            }, ignored -> {});
+        } else if (extras.getChildCount() == 0) paintExtras(titleExtras);
+        if (episodic(title)) loadEpisodes();
         checkSaved();
+    }
+
+    private void paintExtras(JSONObject item) {
+        describe(Json.str(item, "description"));
+        showFacts(item.optJSONArray("facts"));
+        showCast(Json.rows(item.optJSONArray("cast")));
+        showRelated(Json.rows(item.optJSONArray("related")));
+    }
+
+    private void openServers(JSONObject episode) {
+        JSONObject item = title;
+        PlaybackServers.show(app, item, episode,
+                source -> app.player.openSelection(item, episode, source, this::show));
+    }
+
+    private void loadEpisodes() {
+        if (loadingEpisodes || episodeCatalogue != null) return;
+        loadingEpisodes = true;
+        episodePanel.setVisibility(View.VISIBLE);
+        episodePanel.removeAllViews();
+        ui.add(episodePanel, ui.heading("Episodes", 21), 18);
+        TextView loading = ui.paragraph("Loading episodes…");
+        ui.add(episodePanel, loading, 12);
+        String key = id(title);
+        app.fetch(() -> EpisodeCatalogue.load(app.api, key), result -> {
+            loadingEpisodes = false;
+            episodeCatalogue = result;
+            if (result.seasons.isEmpty()) {
+                loading.setText("No episodes available");
+                if (!Json.str(title, "video_url").isEmpty()) {
+                    watch.setText("▶ Play");
+                    watch.setVisibility(View.VISIBLE);
+                }
+                return;
+            }
+            episodePanel.removeView(loading);
+            List<Integer> numbers = new ArrayList<>(result.seasons.keySet());
+            Spinner selector = ui.seasonSelector(new ArrayList<>(result.seasons.values()));
+            selector.setContentDescription("Select season");
+            ui.add(episodePanel, selector, 10);
+            episodeRows = ui.column();
+            ui.add(episodePanel, episodeRows, 3);
+            int initial = displayedSeason == 0 && id(title).equals("tmdb-tv-60572") ? 23 : displayedSeason;
+            int index = Math.max(0, numbers.indexOf(initial));
+            selector.setSelection(index);
+            selector.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                                                     int position, long id) {
+                    int season = numbers.get(position);
+                    if (season != displayedSeason) loadSeason(season);
+                }
+                @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            });
+            loadSeason(numbers.get(index));
+        }, error -> {
+            loadingEpisodes = false;
+            loading.setText(app.explain(error));
+            ui.add(episodePanel, ui.button("Retry episodes", this::loadEpisodes), 8);
+        });
+    }
+
+    private void loadSeason(int season) {
+        displayedSeason = season;
+        watch.setVisibility(View.GONE);
+        episodeRows.removeAllViews();
+        renderedEpisodes = 0;
+        seasonEpisodes = Collections.emptyList();
+        if (loadedSeasons.containsKey(season)) {
+            paintEpisodes(loadedSeasons.get(season));
+            return;
+        }
+        TextView loading = ui.paragraph("Loading episodes…");
+        ui.add(episodeRows, loading, 8);
+        EpisodeCatalogue catalogue = episodeCatalogue;
+        app.fetch(() -> catalogue.episodes(season), rows -> {
+            loadedSeasons.put(season, rows);
+            if (displayedSeason == season) paintEpisodes(rows);
+        }, error -> {
+            if (displayedSeason != season) return;
+            loading.setText(app.explain(error));
+            ui.add(episodeRows, ui.button("Retry episodes", () -> loadSeason(season)), 8);
+        });
+    }
+
+    private void paintEpisodes(List<JSONObject> rows) {
+        episodeRows.removeAllViews();
+        seasonEpisodes = rows;
+        if (rows.isEmpty()) {
+            ui.add(episodeRows, ui.paragraph("No episodes available"), 8);
+            return;
+        }
+        JSONObject first = rows.get(0);
+        if (selectedEpisode.optInt("season") == displayedSeason) {
+            for (JSONObject row : rows) {
+                if (row.optInt("episode") == selectedEpisode.optInt("episode")) {
+                    first = row;
+                    break;
+                }
+            }
+        }
+        chooseEpisode(first);
+        appendEpisodeRows();
+    }
+
+    private void chooseEpisode(JSONObject episode) {
+        selectedEpisode = episode;
+        watch.setEnabled(true);
+        watch.setText("▶ Play S" + episode.optInt("season") + " E" + episode.optInt("episode"));
+        watch.setVisibility(View.VISIBLE);
+    }
+
+    private void appendEpisodeRows() {
+        int until = Math.min(renderedEpisodes + 24, seasonEpisodes.size());
+        while (renderedEpisodes < until) {
+            JSONObject episode = seasonEpisodes.get(renderedEpisodes++);
+            LinearLayout row = ui.row();
+            row.setBackground(ui.fill(0xff202026, 12));
+            row.setMinimumHeight(ui.dp(64));
+            ui.pad(row, 8, 7, 8, 7);
+            ImageView thumbnail = ui.image(7);
+            row.addView(thumbnail, new LinearLayout.LayoutParams(ui.dp(88), ui.dp(49.5f)));
+            ui.image(thumbnail, Json.str(episode, "thumbnail"), CatalogueScreens.poster(title), 88, 50);
+            TextView label = ui.text(EpisodeCatalogue.label(episode), 13, Color.WHITE, false);
+            label.setMaxLines(2);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams labelSize = new LinearLayout.LayoutParams(0, WRAP, 1);
+            labelSize.leftMargin = ui.dp(10);
+            row.addView(label, labelSize);
+            row.setFocusable(true);
+            row.setOnClickListener(view -> {
+                chooseEpisode(episode);
+                openServers(episode);
+            });
+            ui.add(episodeRows, row, 7);
+        }
     }
 
     private void checkSaved() {
         String selected = id(title);
         app.fetch(() -> Json.rows(app.api.get("mylist")).stream().anyMatch(item -> id(item).equals(selected)), exists -> {
-            if (!dialog.isShowing()) return;
+            if (!visible()) return;
             saved = exists;
             save.setText(saved ? "✓ My List" : "+ My List");
             save.setEnabled(true);
         }, error -> {
-            if (!dialog.isShowing()) return;
+            if (!visible()) return;
             save.setText("Retry My List");
             save.setEnabled(true);
             save.setOnClickListener(view -> {
@@ -171,14 +342,13 @@ final class TitleDetails {
         save.setEnabled(false);
         boolean remove = saved;
         app.change(() -> app.api.post("save-title", Json.object("id", id(title), "remove", remove)), result -> {
-            if (!dialog.isShowing()) return;
+            if (!visible()) return;
             saved = !remove;
-            listChanged = true;
             save.setText(saved ? "✓ My List" : "+ My List");
             save.setEnabled(true);
             status.setText(saved ? "Added to My List." : "Removed from My List.");
         }, error -> {
-            if (!dialog.isShowing()) return;
+            if (!visible()) return;
             save.setEnabled(true);
             status.setText(app.explain(error));
         });
@@ -186,12 +356,12 @@ final class TitleDetails {
 
     private void loadBulk() {
         app.fetch(() -> Json.asObject(app.api.get("bulk-anime-details", "id", id(summary))), item -> {
-            if (!dialog.isShowing()) return;
+            if (!visible()) return;
             describe(Json.str(item, "synopsis"));
             showFacts(item.optJSONArray("genres"));
-            String art = Json.first(Json.str(item, "banner"), Json.str(item, "poster"));
-            if (!art.isEmpty()) ui.image(backdrop, art, CatalogueScreens.poster(summary), 700, 340);
-            status.setText("Catalogue listing");
+            String art = Json.str(item, "poster");
+            if (!art.isEmpty()) ui.image(poster, art, CatalogueScreens.poster(summary), 126, 189);
+            status.setText("");
             JSONObject mapped = null;
             String mappedId = Json.str(item, "id");
             String kind = Json.str(item, "kind");
@@ -202,10 +372,13 @@ final class TitleDetails {
             if (mapped != null) {
                 JSONObject candidate = mapped;
                 app.fetch(() -> app.api.get("title", "id", id(candidate)), published -> {
-                    if (!dialog.isShowing()) return;
+                    if (!visible()) return;
                     title = Json.asObject(published);
-                    watch.setText(episodic(candidate) ? "Episodes" : "▶ Play");
-                    watch.setVisibility(View.VISIBLE);
+                    if (episodic(candidate)) loadEpisodes();
+                    else {
+                        watch.setVisibility(View.VISIBLE);
+                        watch.setEnabled(true);
+                    }
                     save.setVisibility(View.VISIBLE);
                     checkSaved();
                     status.setText("");
@@ -213,7 +386,7 @@ final class TitleDetails {
             }
             if (item.optInt("episodes") > 0 && !Json.str(summary, "kind").equalsIgnoreCase("movie")) showListingEpisodes(1);
         }, error -> {
-            if (!dialog.isShowing()) return;
+            if (!visible()) return;
             status.setText(app.explain(error));
             ui.add(extras, ui.button("Try again", this::loadBulk), 8);
         });
@@ -221,7 +394,7 @@ final class TitleDetails {
 
     private void showListingEpisodes(int page) {
         app.fetch(() -> Json.asObject(app.api.get("bulk-anime-details", "id", id(summary), "page", String.valueOf(page))), response -> {
-            if (!dialog.isShowing()) return;
+            if (!visible()) return;
             List<JSONObject> episodes = Json.rows(response.optJSONArray("episodes"));
             if (page == 1 && !episodes.isEmpty()) ui.add(extras, ui.heading("Episodes", 21), 16);
             for (JSONObject episode : episodes) {
@@ -248,7 +421,7 @@ final class TitleDetails {
         if (values == null || values.length() == 0) return;
         List<String> data = new ArrayList<>();
         for (int i = 0; i < Math.min(7, values.length()); i++) data.add(values.optString(i));
-        facts.setText(String.join("  •  ", data));
+        facts.setText(String.join(" · ", data));
     }
 
     private void showCast(List<JSONObject> people) {
@@ -257,12 +430,12 @@ final class TitleDetails {
         for (JSONObject person : people) {
             LinearLayout cell = ui.column();
             ui.pad(cell, 0, 0, 8, 0);
-            ImageView photo = ui.image(8);
-            cell.addView(photo, new LinearLayout.LayoutParams(MATCH, ui.dp(102)));
-            ui.image(photo, Json.str(person, "photo"), "", 74, 102);
-            ui.add(cell, ui.text(Json.str(person, "name"), 12, Design.WHITE, true), 5);
+            ImageView photo = ui.image(42);
+            cell.addView(photo, new LinearLayout.LayoutParams(ui.dp(76), ui.dp(76)));
+            ui.image(photo, Json.str(person, "photo"), "", 76, 76);
+            ui.add(cell, ui.text(Json.str(person, "name"), 12, Design.WHITE, false), 8);
             ui.add(cell, ui.text(Json.str(person, "character"), 11, Design.MUTED, false), 4);
-            row.addView(cell, new LinearLayout.LayoutParams(ui.dp(84), WRAP));
+            row.addView(cell, new LinearLayout.LayoutParams(ui.dp(102), WRAP));
         }
     }
 
@@ -280,7 +453,7 @@ final class TitleDetails {
             ui.image(photo, CatalogueScreens.poster(item), CatalogueScreens.fallback(item), 88, 126);
             ui.add(cell, ui.text(CatalogueRules.title(item), 12, Design.WHITE, true), 5);
             cell.setFocusable(true);
-            cell.setOnClickListener(view -> { dialog.dismiss(); show(app, item, back); });
+            cell.setOnClickListener(view -> show(app, item, this::show));
             row.addView(cell, new LinearLayout.LayoutParams(ui.dp(96), WRAP));
         }
     }

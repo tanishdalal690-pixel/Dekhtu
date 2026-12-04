@@ -105,7 +105,9 @@ public final class MainActivity extends Activity {
     void page(String name, Runnable onBack) {
         navigate(name, onBack);
         viewport = new FrameLayout(this);
-        viewport.setBackgroundColor(ui.background());
+        if (ui.doom && !name.equals("intro") && !name.equals("player")) {
+            viewport.setBackground(ui.radial(0xff13291d, ui.background(), .96f, .69f, 490));
+        } else viewport.setBackgroundColor(ui.background());
         layout = ui.column();
         body = new FrameLayout(this);
         layout.addView(body, new LinearLayout.LayoutParams(MATCH, 0, 1));
@@ -210,15 +212,23 @@ public final class MainActivity extends Activity {
         logo.setOnClickListener(view -> catalogue.home());
         header.addView(logo, new LinearLayout.LayoutParams(ui.dp(32), ui.dp(32)));
         header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        header.addView(toolIcon(R.drawable.ic_download, "Download Dekhopur", this::download));
+        header.addView(toolIcon(R.drawable.ic_support, "Support", () -> {
+            String tab = current;
+            SupportScreens.form(this, "", () -> {
+                if (tab.equals("music")) music.show();
+                else if (!catalogue.restoreSection(tab)) catalogue.home();
+            });
+        }));
         if (isOwner()) header.addView(toolIcon(R.drawable.ic_studio, "Owner console", owner::menu));
-        header.addView(doomSwitch());
         TextView profile = account.avatar(identity, 32);
         profile.setContentDescription("Profiles and My List");
         profile.setOnClickListener(view -> account.menu());
         profile.setFocusable(true);
         FrameLayout profileButton = new FrameLayout(this);
         profileButton.addView(profile, ui.frame(32, 32, Gravity.CENTER));
-        header.addView(profileButton, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        header.addView(profileButton, new LinearLayout.LayoutParams(ui.dp(43), ui.dp(48)));
+        header.addView(doomSwitch(() -> toggleDoom(null)));
         layout.addView(header, 0, new LinearLayout.LayoutParams(MATCH, ui.dp(54)));
 
         LinearLayout nav = ui.row();
@@ -239,15 +249,34 @@ public final class MainActivity extends Activity {
         FrameLayout target = new FrameLayout(this);
         target.addView(ui.icon(resource, Design.WHITE), ui.frame(23, 23, Gravity.CENTER));
         target.setContentDescription(label);
-        target.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(46), ui.dp(48)));
+        int width = getResources().getConfiguration().screenWidthDp < 370 ? 36 : 46;
+        target.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(width), ui.dp(48)));
         target.setFocusable(true);
         target.setOnClickListener(view -> action.run());
         return target;
     }
 
-    private View doomSwitch() {
+    void titleTools(Runnable restore, Runnable support) {
+        LinearLayout header = ui.row();
+        ui.pad(header, 14, 5, 18, 5);
+        header.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        header.addView(doomSwitch(() -> toggleDoom(restore)));
+        header.addView(toolIcon(R.drawable.ic_support, "Support", support));
+        layout.addView(header, 0, new LinearLayout.LayoutParams(MATCH, ui.dp(55)));
+    }
+
+    private void download() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
+                    "https://github.com/tanishdalal690-pixel/Dekhtu/releases")));
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            toast("Open the Dekhopur Android releases in a browser.");
+        }
+    }
+
+    private View doomSwitch(Runnable action) {
         LinearLayout control = ui.row();
-        ui.pad(control, 7, 4, 8, 4);
+        ui.pad(control, 8, 4, 10, 4);
         control.setBackground(ui.gradient(0xff18231c, 0xff102219, 8, 0xff557e65));
         control.addView(ui.icon(R.drawable.ic_doom, 0xffa5d7b3),
                 new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
@@ -258,8 +287,8 @@ public final class MainActivity extends Activity {
         control.addView(labels);
         control.setContentDescription(ui.doom ? "Exit Doom" : "Enter Doom");
         control.setFocusable(true);
-        control.setOnClickListener(view -> toggleDoom());
-        control.setLayoutParams(new LinearLayout.LayoutParams(WRAP, ui.dp(48)));
+        control.setOnClickListener(view -> action.run());
+        control.setLayoutParams(new LinearLayout.LayoutParams(WRAP, ui.dp(36)));
         return control;
     }
 
@@ -270,7 +299,7 @@ public final class MainActivity extends Activity {
         item.setContentDescription(title);
         item.setFocusable(true);
         ui.centered(item, ui.icon(icon, 0), 22, 22, 0);
-        TextView caption = ui.text(title, 11, Design.WHITE, false);
+        TextView caption = ui.text(title, 11, Design.WHITE, true);
         caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         ui.centered(item, caption, WRAP, WRAP, 3);
         item.setOnClickListener(view -> action.run());
@@ -281,7 +310,7 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < nav.getChildCount(); i++) {
             LinearLayout item = (LinearLayout) nav.getChildAt(i);
             boolean active = route.equals(item.getTag());
-            int tint = active ? ui.accent() : 0xffd4cdd8;
+            int tint = active ? (ui.doom ? 0xff56ee8d : ui.accent()) : 0xffeeeef1;
             item.setSelected(active);
             item.setBackground(active ? ui.fill(ui.doom ? 0x226bf8a1 : 0x22ff587c, 20) : null);
             ((ImageView) item.getChildAt(0)).setColorFilter(tint);
@@ -435,13 +464,14 @@ public final class MainActivity extends Activity {
         }
     }
 
-    void toggleDoom() {
+    private void toggleDoom(Runnable restorePage) {
         String from = current;
         clearTabs();
         ui.doom = !ui.doom;
         prefs.edit().putBoolean("doom", ui.doom).apply();
         doom.transition(() -> {
             if (!signedIn()) account.login(false);
+            else if (restorePage != null) restorePage.run();
             else if (from.equals("music")) music.show();
             else if (!catalogue.restoreSection(from)) catalogue.home();
         });
