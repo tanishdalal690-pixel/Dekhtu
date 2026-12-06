@@ -1,0 +1,2 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android { namespace 'fun.dekhopur.tv'; compileSdk 35; defaultConfig { applicationId 'fun.dekhopur.tv'; minSdk 23; targetSdk 34; versionCode 1; versionName '1.0' } }
