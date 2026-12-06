@@ -1,0 +1,13 @@
+package fun.dekhopur.tv;
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.*;
+import android.view.*;
+import android.widget.*;
+public class MainActivity extends Activity {
+ WebView web; FrameLayout root; View video; WebChromeClient.CustomViewCallback cb;
+ public void onCreate(Bundle b){super.onCreate(b); root=new FrameLayout(this); web=new WebView(this); root.addView(web); setContentView(root); web.setBackgroundColor(0xff101010); web.setFocusable(true); web.setFocusableInTouchMode(true); web.requestFocus(); WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false); CookieManager.getInstance().setAcceptCookie(true);
+ web.setWebViewClient(new WebViewClient(){ public void onPageFinished(WebView w,String url){w.evaluateJavascript("(function(){if(window.tvNav)return;window.tvNav=true;document.addEventListener('keydown',function(e){if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;var a=document.activeElement,r=a.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,b=null,d=Infinity;document.querySelectorAll('a,button,input,[tabindex],select').forEach(function(n){var q=n.getBoundingClientRect();if(!q.width||!q.height||n===a)return;var dx=q.x+q.width/2-x,dy=q.y+q.height/2-y;var p=e.key==='ArrowRight'?dx:e.key==='ArrowLeft'?-dx:e.key==='ArrowDown'?dy:-dy;if(p<=0)return;var v=p+3*Math.abs(e.key==='ArrowRight'||e.key==='ArrowLeft'?dy:dx);if(v<d){d=v;b=n}});if(b){e.preventDefault();b.focus();b.scrollIntoView({block:'nearest',inline:'nearest'})}},true);var st=document.createElement('style');st.textContent=':focus-visible{outline:3px solid #e50914!important;outline-offset:3px}';document.head.appendChild(st)})()",null);}});
+ web.setWebChromeClient(new WebChromeClient(){public void onShowCustomView(View v,CustomViewCallback c){video=v;cb=c;web.setVisibility(View.GONE);root.addView(v);getWindow().getDecorView().setSystemUiVisibility(5894);}public void onHideCustomView(){if(video!=null){root.removeView(video);video=null;web.setVisibility(View.VISIBLE);getWindow().getDecorView().setSystemUiVisibility(0);cb.onCustomViewHidden();}}}); web.loadUrl("https://dekhopur.fun");}
+ @Override public void onBackPressed(){if(video!=null){root.removeView(video);video=null;web.setVisibility(View.VISIBLE);getWindow().getDecorView().setSystemUiVisibility(0);cb.onCustomViewHidden();}else if(web.canGoBack())web.goBack();else super.onBackPressed();}
+}
