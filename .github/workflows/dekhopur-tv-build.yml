@@ -1,4 +1,4 @@
-name: Dekhopur TV APK
+name: Dekhopur TV release build
 on:
   workflow_dispatch:
   push:
@@ -18,16 +18,14 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: node android-tv/tests/remote.test.cjs
-      - run: gradle -p android-tv assembleDebug
-      - name: Verify APK signature and manifest
+      - run: gradle -p android-tv assembleRelease
+      - name: Package release and Android signing tool for offline signing
         run: |
-          APK=android-tv/app/build/outputs/apk/debug/app-debug.apk
-          BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$BT/apksigner" verify --verbose --print-certs "$APK"
-          "$BT/aapt" dump badging "$APK"
-          "$BT/aapt" dump badging "$APK" | grep -F "package: name='fun.dekhopur.tv.preview'"
+          mkdir release
+          cp android-tv/app/build/outputs/apk/release/app-release-unsigned.apk release/
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" release/
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release/app-release-unsigned.apk | grep -F "package: name='com.dekhopur.tv'"
       - uses: actions/upload-artifact@v4
         with:
-          name: Dekhopur-TV-APK
-          path: android-tv/app/build/outputs/apk/debug/app-debug.apk
-
+          name: Dekhopur-TV-release-inputs
+          path: release/

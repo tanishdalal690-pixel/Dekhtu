@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private TvUpdater updater;
     private FrameLayout root;
     private View video, cursor;
     private WebChromeClient.CustomViewCallback cb;
@@ -74,6 +75,13 @@ public class MainActivity extends Activity {
             @Override public void onHideCustomView() { hideVideo(); }
         });
         web.loadUrl("https://dekhopur.fun/tv?tv=1");
+        updater = new TvUpdater(this);
+        updater.check();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (updater != null) updater.resumeInstall();
     }
 
     private boolean trusted(String url) {
