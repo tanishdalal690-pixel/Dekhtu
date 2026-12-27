@@ -77,7 +77,9 @@
       if (!e.matches('a[href],button,input,textarea,select,[tabindex]')) e.setAttribute('tabindex','-1');
       e.focus({preventScroll:true});
     }
-    e.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    const r = rect(e);
+    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
+      e.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
     return e;
   }
   function coordinates(e) {
@@ -163,6 +165,7 @@
     } else if(command==='down'||command==='up') scrollBy(0,(command==='down'?1:-1)*innerHeight*.68);
     return {action:'handled'};
   }
+  document.addEventListener('pointerdown', wakePlayer, {passive:true});
   document.addEventListener('focusin', e => {
     if (e.target.matches && e.target.matches(SELECTOR) && shown(e.target) && e.target!==selected) {
       if(selected)selected.classList.remove('dp-native-tv-focus');
