@@ -26,6 +26,26 @@
   (document.head||document.documentElement).appendChild(tvStyle);
 
   let selected = null, rail = null, railOpen = false, beforeRail = null;
+  let playerIdleTimer = null;
+  function playerContainer() {
+    const surface = playerSurface();
+    return surface && (surface.closest('[data-player],#player,.player,.video-player,.plyr,.jwplayer,.dp-anime-cinema') || surface.parentElement);
+  }
+  function wakePlayer() {
+    const container = playerContainer();
+    if (!container) return;
+    container.classList.remove('dp-tv-idle');
+    if (playerIdleTimer) clearTimeout(playerIdleTimer);
+    playerIdleTimer = setTimeout(() => {
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && container.contains(focused) &&
+          focused.matches(PLAYER_CONTROLS)) return;
+      container.classList.add('dp-tv-idle');
+    }, 3500);
+  }
+  const idleStyle = document.createElement('style');
+  idleStyle.textContent = '.dp-tv-idle .controls,.dp-tv-idle .player-controls,.dp-tv-idle .plyr__controls,.dp-tv-idle .jw-controls,.dp-tv-idle [data-player-controls]{opacity:0!important;pointer-events:none!important;transition:opacity .2s ease!important}';
+  (document.head || document.documentElement).appendChild(idleStyle);
   function rect(e) { return e.getBoundingClientRect(); }
   function shown(e) {
     if (!e || !e.isConnected || e.disabled || e.getAttribute('aria-disabled') === 'true') return false;
@@ -117,6 +137,7 @@
   }
   function handle(command) {
     syncRail();
+    wakePlayer();
     if (['play','pause','toggle','stop','rewind','forward'].includes(command)) return media(command);
     const active=document.activeElement;
     // Text entry and the platform's native select popup keep their normal key handling.
@@ -126,7 +147,7 @@
     if (!shown(selected) || (controls.length && !controls.includes(selected))) selected=shown(active)&&candidates.includes(active)?active:null;
     if(command==='ok') {
       if (!selected) {focus(candidates[0]); return {action:'handled'};}
-      if (selected.matches('iframe')) return coordinates(selected);
+      if (selected.matches('iframe')) { selected.focus({preventScroll:true}); return {action:'embedded'}; }
       if (selected.matches('video')) return media('toggle');
       return coordinates(selected);
     }
@@ -155,4 +176,5 @@
   },true);
   window.__dpNativeRemote = {handle};
   syncRail();
+  wakePlayer();
 })();
