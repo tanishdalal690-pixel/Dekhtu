@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private WebChromeClient chrome;
     private WebChromeClient.CustomViewCallback cb;
     private String remoteScript;
+    private String cinemaScript;
     private boolean insidePlayer, waiting;
     private int generation;
 
@@ -56,6 +57,12 @@ public class MainActivity extends Activity {
             while ((n=in.read(buf))!=-1) bytes.write(buf,0,n);
             remoteScript = new String(bytes.toByteArray(),StandardCharsets.UTF_8);
         } catch (Exception e) { remoteScript = null; }
+        try (InputStream in = getAssets().open("tv-cinema.js")) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n=in.read(buf))!=-1) bytes.write(buf,0,n);
+            cinemaScript = new String(bytes.toByteArray(),StandardCharsets.UTF_8);
+        } catch (Exception ignored) { cinemaScript = null; }
         installFrameControls(web);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) { return openPlayback(url); }
@@ -67,6 +74,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView w,String url) {
                 if (trusted(url) && remoteScript!=null) w.evaluateJavascript(remoteScript,null);
+                if (trusted(url) && cinemaScript!=null) w.evaluateJavascript(cinemaScript,null);
             }
         });
         chrome = new WebChromeClient() {
