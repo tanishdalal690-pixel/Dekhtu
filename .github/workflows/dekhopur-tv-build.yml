@@ -17,8 +17,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - run: node android-tv/tests/remote.test.cjs
       - run: gradle -p android-tv assembleDebug
+      - name: Verify APK signature and manifest
+        run: |
+          APK=android-tv/app/build/outputs/apk/debug/app-debug.apk
+          BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/aapt" dump badging "$APK"
+          "$BT/aapt" dump badging "$APK" | grep -F "package: name='fun.dekhopur.tv.preview'"
       - uses: actions/upload-artifact@v4
         with:
           name: Dekhopur-TV-APK
           path: android-tv/app/build/outputs/apk/debug/app-debug.apk
+
