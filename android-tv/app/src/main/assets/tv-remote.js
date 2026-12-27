@@ -14,12 +14,12 @@
     :root{--dp-tv-accent:#e50925;scroll-behavior:smooth}
     html,body{overscroll-behavior:none}
     body{background:#09090c!important}
-    .dp-native-tv-focus{outline:3px solid var(--dp-tv-accent)!important;outline-offset:3px!important;border-radius:9px!important;box-shadow:0 0 0 1px rgba(255,255,255,.45),0 8px 28px rgba(0,0,0,.65)!important;transform:scale(1.045);transition:transform .15s ease,box-shadow .15s ease!important;z-index:15;position:relative}
+    .dp-native-tv-focus{outline:3px solid var(--dp-tv-accent)!important;outline-offset:3px!important;border-radius:9px!important;box-shadow:0 0 0 1px rgba(255,255,255,.45),0 8px 28px rgba(0,0,0,.65)!important;transition:none!important;z-index:15;position:relative}
     a[href] img,button img{transition:transform .16s ease,filter .16s ease}
     .dp-native-tv-focus img{filter:brightness(1.09)}
     aside,nav,[role="navigation"]{transition:opacity .2s ease,transform .2s ease}
     .dp-native-tv-rail-hidden{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transform:translateX(-20px)!important}
-    button,[role="button"]{cursor:default}
+    html body *{cursor:none!important}
     :focus-visible{outline-color:var(--dp-tv-accent)}
     @media (prefers-reduced-motion:reduce){.dp-native-tv-focus,a[href] img,button img{transition:none!important;scroll-behavior:auto!important}}
   `;
@@ -37,14 +37,12 @@
     container.classList.remove('dp-tv-idle');
     if (playerIdleTimer) clearTimeout(playerIdleTimer);
     playerIdleTimer = setTimeout(() => {
-      const focused = document.activeElement;
-      if (focused && focused !== document.body && container.contains(focused) &&
-          focused.matches(PLAYER_CONTROLS)) return;
+      if (container.querySelector('dialog[open],[aria-expanded=true]')) return;
       container.classList.add('dp-tv-idle');
     }, 3500);
   }
   const idleStyle = document.createElement('style');
-  idleStyle.textContent = '.dp-tv-idle .controls,.dp-tv-idle .player-controls,.dp-tv-idle .plyr__controls,.dp-tv-idle .jw-controls,.dp-tv-idle [data-player-controls]{opacity:0!important;pointer-events:none!important;transition:opacity .2s ease!important}';
+  idleStyle.textContent = '.dp-tv-idle .vjs-control-bar,.dp-tv-idle .controls,.dp-tv-idle .player-controls,.dp-tv-idle .plyr__controls,.dp-tv-idle .jw-controls,.dp-tv-idle [data-player-controls]{opacity:0!important;pointer-events:none!important;transition:opacity .2s ease!important}';
   (document.head || document.documentElement).appendChild(idleStyle);
   function rect(e) { return e.getBoundingClientRect(); }
   function shown(e) {
@@ -77,9 +75,7 @@
       if (!e.matches('a[href],button,input,textarea,select,[tabindex]')) e.setAttribute('tabindex','-1');
       e.focus({preventScroll:true});
     }
-    const r = rect(e);
-    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
-      e.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    e.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
     return e;
   }
   function coordinates(e) {
@@ -135,7 +131,8 @@
     const surface=playerSurface();
     if (!surface) return [];
     const parent=surface.closest('[data-player],#player,.player,.video-player,.plyr,.jwplayer,.dp-anime-cinema') || surface.parentElement;
-    return Array.from((parent||document).querySelectorAll(PLAYER_CONTROLS)).filter(e=>shown(e)&&!e.contains(surface));
+    if (!parent) return [];
+    return [surface, ...Array.from(parent.querySelectorAll(PLAYER_CONTROLS)).filter(e=>shown(e)&&!e.contains(surface))];
   }
   function handle(command) {
     syncRail();
@@ -177,6 +174,14 @@
       railOpen=false;syncRail();requestAnimationFrame(()=>focus(items().find(e=>!rail.contains(e))));
     }
   },true);
+  const arrows = {ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down'};
+  window.addEventListener('keydown', event => {
+    if (!arrows[event.key] || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (handle(arrows[event.key]).action === 'handled') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
   window.__dpNativeRemote = {handle};
   syncRail();
   wakePlayer();

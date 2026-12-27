@@ -21,7 +21,7 @@ const video=new Element('video',100,200,800,500);
 const iframe=new Element('iframe',100,720,800,260);
 const elements=[quality,language,video,iframe];
 const document={head:{appendChild(){}},createElement(){return{}},querySelectorAll(sel){return elements.filter(e=>e.matches(sel))},activeElement:null,addEventListener(){}};
-const window={};
+const window={addEventListener(){}};
 vm.runInNewContext(script,{window,document,innerWidth:1000,innerHeight:1000,getComputedStyle:()=>({display:'block',visibility:'visible'}),scrollBy(){},requestAnimationFrame:fn=>fn()});
 const handle=window.__dpNativeRemote.handle;
 assert.equal(handle('right').action,'handled');

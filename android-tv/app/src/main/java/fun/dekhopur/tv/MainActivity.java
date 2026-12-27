@@ -23,10 +23,11 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
-    private WebView web;
+    private WebView web, playback;
     private TvUpdater updater;
     private FrameLayout root;
     private View video;
+    private WebChromeClient chrome;
     private WebChromeClient.CustomViewCallback cb;
     private String remoteScript;
     private boolean insidePlayer, waiting;
@@ -55,14 +56,12 @@ public class MainActivity extends Activity {
             while ((n=in.read(buf))!=-1) bytes.write(buf,0,n);
             remoteScript = new String(bytes.toByteArray(),StandardCharsets.UTF_8);
         } catch (Exception e) { remoteScript = null; }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            try (InputStream in = getAssets().open("frame-focus.js");
-                 java.util.Scanner scanner = new java.util.Scanner(in, "UTF-8")) {
-                scanner.useDelimiter("\\A");
-                if (scanner.hasNext()) WebViewCompat.addDocumentStartJavaScript(web, scanner.next(), java.util.Collections.singleton("*"));
-            } catch (Exception ignored) { /* Native D-pad handling remains available. */ }
-        }
+        installFrameControls(web);
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) { return openPlayback(url); }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                return request.isForMainFrame() && openPlayback(request.getUrl().toString());
+            }
             @Override public void onPageStarted(WebView w,String url,android.graphics.Bitmap icon) {
                 generation++; waiting=false; insidePlayer=false;
             }
@@ -70,7 +69,7 @@ public class MainActivity extends Activity {
                 if (trusted(url) && remoteScript!=null) w.evaluateJavascript(remoteScript,null);
             }
         });
-        web.setWebChromeClient(new WebChromeClient() {
+        chrome = new WebChromeClient() {
             @Override public void onShowCustomView(View v,CustomViewCallback c) {
                 if(video!=null) { c.onCustomViewHidden(); return; }
                 insidePlayer=false; video=v; cb=c; web.setVisibility(View.GONE);
@@ -79,7 +78,8 @@ public class MainActivity extends Activity {
                 v.requestFocus();
             }
             @Override public void onHideCustomView() { hideVideo(); }
-        });
+        };
+        web.setWebChromeClient(chrome);
         web.loadUrl("https://dekhopur.fun/tv?tv=1");
         updater = new TvUpdater(this);
         updater.check();
@@ -88,6 +88,55 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (updater != null) updater.resumeInstall();
+    }
+
+    private void installFrameControls(WebView view) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            try (InputStream in = getAssets().open("frame-focus.js");
+                 java.util.Scanner scanner = new java.util.Scanner(in, "UTF-8")) {
+                scanner.useDelimiter("\\A");
+                if (scanner.hasNext()) WebViewCompat.addDocumentStartJavaScript(view, scanner.next(), java.util.Collections.singleton("*"));
+            } catch (Exception ignored) { /* Native D-pad handling remains available. */ }
+        }
+    }
+    private boolean openPlayback(String url) {
+        if (!trusted(url)) return false;
+        String path = Uri.parse(url).getPath();
+        if (!("/watch/movie".equals(path) || "/watch/endgame".equals(path) ||
+              "/nexstream-test".equals(path) || "/watch/series".equals(path))) return false;
+        if (playback != null) return false;
+        playback = new WebView(this);
+        WebSettings settings = playback.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        installFrameControls(playback);
+        playback.setBackgroundColor(0xff000000);
+        playback.setWebChromeClient(chrome);
+        playback.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String address) {
+                if (trusted(address) && view == playback)
+                    view.evaluateJavascript("(function(){const screen=document.querySelector('#screen,.screen');if(!screen)return;const css=document.createElement('style');css.textContent='.screen#screen,body .screen{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;border:none!important;border-radius:0!important;z-index:2147483000!important}.screen iframe,.screen video{width:100%!important;height:100%!important}html,body{overflow:hidden!important}*{cursor:none!important}';document.head.appendChild(css);const frame=screen.querySelector('iframe,video');if(frame)frame.focus();})()", null);
+            }
+        });
+        root.addView(playback,new FrameLayout.LayoutParams(-1,-1));
+        web.setVisibility(View.INVISIBLE);
+        getWindow().getDecorView().setSystemUiVisibility(5894);
+        playback.requestFocus();
+        playback.loadUrl(url);
+        return true;
+    }
+
+    private void closePlayback() {
+        WebView old = playback;
+        playback = null;
+        root.removeView(old);
+        old.destroy();
+        web.setVisibility(View.VISIBLE);
+        web.requestFocus();
+        getWindow().getDecorView().setSystemUiVisibility(0);
     }
 
     private boolean trusted(String url) {
@@ -100,8 +149,9 @@ public class MainActivity extends Activity {
         insidePlayer=false;
         if(video==null) return;
         root.removeView(video); video=null;
-        web.setVisibility(View.VISIBLE); web.requestFocus();
-        getWindow().getDecorView().setSystemUiVisibility(0);
+        View owner = playback != null ? playback : web;
+        owner.setVisibility(View.VISIBLE); owner.requestFocus();
+        getWindow().getDecorView().setSystemUiVisibility(playback == null ? 0 : 5894);
         WebChromeClient.CustomViewCallback callback=cb; cb=null;
         if(callback!=null) callback.onCustomViewHidden();
     }
@@ -130,7 +180,7 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         String cmd=command(event.getKeyCode());
         if(cmd==null) return super.dispatchKeyEvent(event);
-        if(video!=null || insidePlayer || !trusted(web.getUrl())) return super.dispatchKeyEvent(event);
+        if(video!=null || playback!=null || direction(cmd) || insidePlayer || !trusted(web.getUrl())) return super.dispatchKeyEvent(event);
         if(event.getAction()!=KeyEvent.ACTION_DOWN) return true;
         if(event.getRepeatCount()>0 && !direction(cmd)) return true;
         if(waiting) return true;
@@ -176,6 +226,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if(video!=null) hideVideo();
+        else if(playback!=null) closePlayback();
         else if(insidePlayer) {
             insidePlayer=false;
             web.evaluateJavascript("if(document.activeElement instanceof HTMLIFrameElement)document.activeElement.blur()",null);
@@ -184,5 +235,5 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
     @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
-    @Override protected void onDestroy() { if(web!=null){root.removeView(web);web.destroy();} super.onDestroy(); }
+    @Override protected void onDestroy() { if(playback!=null) closePlayback(); if(web!=null){root.removeView(web);web.destroy();} super.onDestroy(); }
 }
