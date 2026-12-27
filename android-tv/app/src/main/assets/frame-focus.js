@@ -4,6 +4,20 @@
   if (window === window.top) return;
   const controls = 'button,a[href],select,input,[role=button],[role=menuitem],[role=menuitemradio],[role=radio],[role=option],[tabindex],[onclick]';
   const directions = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
+  let timer;
+  function wake() {
+    const root=document.documentElement;
+    if (!root) return;
+    root.classList.remove('dp-playing-idle');
+    clearTimeout(timer);
+    timer=setTimeout(() => {
+      const playing=Array.from(document.querySelectorAll('video')).some(v=>!v.paused && !v.ended);
+      if (playing && !document.querySelector('dialog[open],[aria-expanded=true]'))
+        root.classList.add('dp-playing-idle');
+    },3500);
+  }
+  for (const name of ['playing','pause','ended','keydown','pointerdown','pointermove'])
+    document.addEventListener(name,wake,true);
   function candidates() {
     return Array.from(document.querySelectorAll(controls)).filter(el => {
       const r = el.getBoundingClientRect();
@@ -19,7 +33,7 @@
   }
   document.addEventListener('DOMContentLoaded', () => {
     const style = document.createElement('style');
-    style.textContent = ':focus-visible,[data-dekhopur-focus]{outline:3px solid #ed0925!important;outline-offset:-3px!important}';
+    style.textContent = 'html *{cursor:none!important}.dp-playing-idle :is(.vjs-control-bar,.jw-controls,.plyr__controls,.player-controls,[data-player-controls]),.dp-playing-idle video::-webkit-media-controls{opacity:0!important;pointer-events:none!important}:focus-visible,[data-dekhopur-focus]{outline:3px solid #ed0925!important;outline-offset:-3px!important}';
     document.head.appendChild(style);
   },{once:true});
   document.addEventListener('focusin',e=>{if(e.target.matches(controls))e.target.setAttribute('data-dekhopur-focus','')});
