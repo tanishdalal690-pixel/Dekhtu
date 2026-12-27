@@ -3,6 +3,7 @@
   if (window.__dpNativeRemote) return;
   const SELECTOR = 'a[href],button,input,textarea,select,[role="button"],[role="menuitem"],[role="option"],[tabindex]:not([tabindex="-1"]),[onclick],video,iframe';
   const PLAYER = 'video,iframe';
+  const PLAYER_CONTROLS = 'button,[role="button"],[role="slider"],input[type="range"],[aria-label],[title],[data-player-control]';
   const style = document.createElement('style');
   style.textContent = '.dp-native-tv-focus{outline:3px solid #ed0925!important;outline-offset:-3px!important;box-shadow:0 0 0 3px #ed0925!important}.dp-native-tv-rail-hidden{visibility:hidden!important;pointer-events:none!important}';
   (document.head || document.documentElement).appendChild(style);
@@ -86,17 +87,28 @@
     }
     return {action:'handled'};
   }
+  function playerSurface() {
+    const candidates = Array.from(document.querySelectorAll('video,iframe')).filter(shown);
+    return candidates.find(e => { const r=rect(e); return r.width>innerWidth*.45 && r.height>innerHeight*.35; }) || null;
+  }
+  function playerControls() {
+    const surface=playerSurface();
+    if (!surface) return [];
+    const parent=surface.closest('[data-player],#player,.player,.video-player,.plyr,.jwplayer,.dp-anime-cinema') || surface.parentElement;
+    return Array.from((parent||document).querySelectorAll(PLAYER_CONTROLS)).filter(e=>shown(e)&&!e.contains(surface));
+  }
   function handle(command) {
     syncRail();
     if (['play','pause','toggle','stop','rewind','forward'].includes(command)) return media(command);
     const active=document.activeElement;
     // Text entry and the platform's native select popup keep their normal key handling.
     if(command!=='ok' && active && active.matches('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]),textarea,select')) return {action:'unhandled'};
-    const candidates=items(railOpen&&rail?rail:document);
-    if (!shown(selected)) selected=shown(active)&&active.matches(SELECTOR)?active:null;
+    const controls=!railOpen?playerControls():[];
+    const candidates=controls.length?controls:items(railOpen&&rail?rail:document);
+    if (!shown(selected) || (controls.length && !controls.includes(selected))) selected=shown(active)&&candidates.includes(active)?active:null;
     if(command==='ok') {
       if (!selected) {focus(candidates[0]); return {action:'handled'};}
-      if (selected.matches('iframe')) { selected.focus(); return {action:'embedded'}; }
+      if (selected.matches('iframe')) return coordinates(selected);
       if (selected.matches('video')) return media('toggle');
       return coordinates(selected);
     }
