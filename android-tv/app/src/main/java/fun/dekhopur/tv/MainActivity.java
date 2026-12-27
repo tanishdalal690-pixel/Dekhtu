@@ -3,7 +3,8 @@ package fun.dekhopur.tv;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.graphics.drawable.GradientDrawable;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import android.net.Uri;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -25,13 +26,11 @@ public class MainActivity extends Activity {
     private WebView web;
     private TvUpdater updater;
     private FrameLayout root;
-    private View video, cursor;
+    private View video;
     private WebChromeClient.CustomViewCallback cb;
     private String remoteScript;
-    private boolean pointer, waiting;
-    private float px, py, left, top, right, bottom;
+    private boolean insidePlayer, waiting;
     private int generation;
-    private static final int RED = 0xffed0925;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -56,9 +55,16 @@ public class MainActivity extends Activity {
             while ((n=in.read(buf))!=-1) bytes.write(buf,0,n);
             remoteScript = new String(bytes.toByteArray(),StandardCharsets.UTF_8);
         } catch (Exception e) { remoteScript = null; }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            try (InputStream in = getAssets().open("frame-focus.js");
+                 java.util.Scanner scanner = new java.util.Scanner(in, "UTF-8")) {
+                scanner.useDelimiter("\\A");
+                if (scanner.hasNext()) WebViewCompat.addDocumentStartJavaScript(web, scanner.next(), java.util.Collections.singleton("*"));
+            } catch (Exception ignored) { /* Native D-pad handling remains available. */ }
+        }
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView w,String url,android.graphics.Bitmap icon) {
-                generation++; waiting=false; exitPointer();
+                generation++; waiting=false; insidePlayer=false;
             }
             @Override public void onPageFinished(WebView w,String url) {
                 if (trusted(url) && remoteScript!=null) w.evaluateJavascript(remoteScript,null);
@@ -67,7 +73,7 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onShowCustomView(View v,CustomViewCallback c) {
                 if(video!=null) { c.onCustomViewHidden(); return; }
-                exitPointer(); video=v; cb=c; web.setVisibility(View.GONE);
+                insidePlayer=false; video=v; cb=c; web.setVisibility(View.GONE);
                 root.addView(v,new FrameLayout.LayoutParams(-1,-1));
                 getWindow().getDecorView().setSystemUiVisibility(5894);
                 v.requestFocus();
@@ -91,7 +97,7 @@ public class MainActivity extends Activity {
             "dekhopur.com".equals(h) || "www.dekhopur.com".equals(h));
     }
     private void hideVideo() {
-        exitPointer();
+        insidePlayer=false;
         if(video==null) return;
         root.removeView(video); video=null;
         web.setVisibility(View.VISIBLE); web.requestFocus();
@@ -124,20 +130,9 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         String cmd=command(event.getKeyCode());
         if(cmd==null) return super.dispatchKeyEvent(event);
-        if(!pointer && video==null && !trusted(web.getUrl())) return super.dispatchKeyEvent(event);
+        if(video!=null || insidePlayer || !trusted(web.getUrl())) return super.dispatchKeyEvent(event);
         if(event.getAction()!=KeyEvent.ACTION_DOWN) return true;
         if(event.getRepeatCount()>0 && !direction(cmd)) return true;
-        if(pointer && (direction(cmd)||"ok".equals(cmd))) {
-            if("ok".equals(cmd)) tap(target(),px,py);
-            else movePointer(cmd,event.getRepeatCount());
-            return true;
-        }
-        if(video!=null && (direction(cmd)||"ok".equals(cmd))) {
-            enterPointer(.5f,.5f,0,0,1,1);
-            if("ok".equals(cmd)) tap(target(),px,py); else movePointer(cmd,event.getRepeatCount());
-            return true;
-        }
-        if(video!=null) { forwardKey(video,event.getKeyCode()); return true; }
         if(waiting) return true;
         waiting=true; final int page=generation; final int key=event.getKeyCode();
         String js="(function(){return window.__dpNativeRemote?window.__dpNativeRemote.handle("+JSONObject.quote(cmd)+"):{action:'unhandled'};})()";
@@ -148,10 +143,9 @@ public class MainActivity extends Activity {
                 JSONObject a=new JSONObject(result);
                 String type=a.optString("action");
                 if("tap".equals(type)) tap(web,(float)a.getDouble("x"),(float)a.getDouble("y"));
-                else if("pointer".equals(type)) {
-                    enterPointer((float)a.getDouble("x"),(float)a.getDouble("y"),(float)a.getDouble("left"),
-                        (float)a.getDouble("top"),(float)a.getDouble("right"),(float)a.getDouble("bottom"));
-                    tap(target(),px,py);
+                else if("embedded".equals(type)) {
+                    insidePlayer=true;
+                    forwardKey(web,KeyEvent.KEYCODE_TAB);
                 } else if("unhandled".equals(type)) forwardKey(target(),key);
             } catch(Exception ignored) { forwardKey(target(),key); }
         });
@@ -180,41 +174,12 @@ public class MainActivity extends Activity {
         try { view.dispatchTouchEvent(down); view.dispatchTouchEvent(up); }
         finally { down.recycle(); up.recycle(); }
     }
-    private void enterPointer(float x,float y,float l,float t,float r,float b) {
-        pointer=true; px=x; py=y; left=l; top=t; right=r; bottom=b;
-        if(cursor==null) {
-            cursor=new View(this); cursor.setClickable(false); cursor.setFocusable(false);
-            cursor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            GradientDrawable border=new GradientDrawable();
-            border.setColor(0x22ed0925); border.setStroke(dp(3),RED); border.setCornerRadius(dp(4));
-            cursor.setBackground(border);
-            root.addView(cursor,new FrameLayout.LayoutParams(dp(27),dp(27)));
-        }
-        cursor.setVisibility(View.VISIBLE);
-        cursor.bringToFront(); positionCursor();
-        Toast.makeText(this,"Player touch mode: arrows move · OK taps · Back exits",Toast.LENGTH_SHORT).show();
-    }
-    private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
-    private void movePointer(String cmd,int repeat) {
-        View v=target();
-        float step=repeat>7?dp(36):dp(14);
-        float sx=step/Math.max(1,v.getWidth()), sy=step/Math.max(1,v.getHeight());
-        if("left".equals(cmd)) px-=sx; else if("right".equals(cmd)) px+=sx;
-        else if("up".equals(cmd)) py-=sy; else if("down".equals(cmd)) py+=sy;
-        px=Math.max(left+.003f,Math.min(right-.003f,px));
-        py=Math.max(top+.003f,Math.min(bottom-.003f,py));
-        positionCursor();
-    }
-    private void positionCursor() {
-        if(cursor==null) return;
-        View v=target();
-        cursor.setTranslationX(v.getLeft()+px*v.getWidth()-dp(27)/2f);
-        cursor.setTranslationY(v.getTop()+py*v.getHeight()-dp(27)/2f);
-    }
-    private void exitPointer() { pointer=false; if(cursor!=null) cursor.setVisibility(View.GONE); }
     @Override public void onBackPressed() {
-        if(pointer) exitPointer();
-        else if(video!=null) hideVideo();
+        if(video!=null) hideVideo();
+        else if(insidePlayer) {
+            insidePlayer=false;
+            web.evaluateJavascript("if(document.activeElement instanceof HTMLIFrameElement)document.activeElement.blur()",null);
+        }
         else if(web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }

@@ -46,7 +46,7 @@
     const l = Math.max(0,r.left), t = Math.max(0,r.top);
     const right = Math.min(innerWidth,r.right), bottom = Math.min(innerHeight,r.bottom);
     if (right <= l || bottom <= t) return {action:'none'};
-    return {action:e.matches(PLAYER)?'pointer':'tap',x:(l+right)/2/innerWidth,y:(t+bottom)/2/innerHeight,
+    return {action:'tap',x:(l+right)/2/innerWidth,y:(t+bottom)/2/innerHeight,
       left:l/innerWidth,top:t/innerHeight,right:right/innerWidth,bottom:bottom/innerHeight};
   }
   function choose(dir, current, candidates) {
@@ -96,6 +96,7 @@
     if (!shown(selected)) selected=shown(active)&&active.matches(SELECTOR)?active:null;
     if(command==='ok') {
       if (!selected) {focus(candidates[0]); return {action:'handled'};}
+      if (selected.matches('iframe')) { selected.focus(); return {action:'embedded'}; }
       if (selected.matches('video')) return media('toggle');
       return coordinates(selected);
     }
