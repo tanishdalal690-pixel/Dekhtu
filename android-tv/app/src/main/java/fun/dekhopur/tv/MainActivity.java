@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onHideCustomView() { hideVideo(); }
         });
-        web.loadUrl("https://dekhopur.fun");
+        web.loadUrl("https://dekhopur.fun/tv?tv=1");
     }
 
     private boolean trusted(String url) {
