@@ -7,6 +7,24 @@
   const style = document.createElement('style');
   style.textContent = '.dp-native-tv-focus{outline:3px solid #ed0925!important;outline-offset:-3px!important;box-shadow:0 0 0 3px #ed0925!important}.dp-native-tv-rail-hidden{visibility:hidden!important;pointer-events:none!important}';
   (document.head || document.documentElement).appendChild(style);
+  // TV-only visual treatment: preserve the site's existing content and routes.
+  const tvStyle=document.createElement('style');
+  tvStyle.id='dekhopur-tv-theme';
+  tvStyle.textContent=`
+    :root{--dp-tv-accent:#e50925;scroll-behavior:smooth}
+    html,body{overscroll-behavior:none}
+    body{background:#09090c!important}
+    .dp-native-tv-focus{outline:3px solid var(--dp-tv-accent)!important;outline-offset:3px!important;border-radius:9px!important;box-shadow:0 0 0 1px rgba(255,255,255,.45),0 8px 28px rgba(0,0,0,.65)!important;transform:scale(1.045);transition:transform .15s ease,box-shadow .15s ease!important;z-index:15;position:relative}
+    a[href] img,button img{transition:transform .16s ease,filter .16s ease}
+    .dp-native-tv-focus img{filter:brightness(1.09)}
+    aside,nav,[role="navigation"]{transition:opacity .2s ease,transform .2s ease}
+    .dp-native-tv-rail-hidden{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transform:translateX(-20px)!important}
+    button,[role="button"]{cursor:default}
+    :focus-visible{outline-color:var(--dp-tv-accent)}
+    @media (prefers-reduced-motion:reduce){.dp-native-tv-focus,a[href] img,button img{transition:none!important;scroll-behavior:auto!important}}
+  `;
+  (document.head||document.documentElement).appendChild(tvStyle);
+
   let selected = null, rail = null, railOpen = false, beforeRail = null;
   function rect(e) { return e.getBoundingClientRect(); }
   function shown(e) {
