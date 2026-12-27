@@ -11,7 +11,7 @@
     html body *{cursor:none!important}
     body::before{content:"";position:fixed;inset:0;background-image:var(--dp-cinema-backdrop,none);background-size:cover;background-position:center 25%;opacity:.19;pointer-events:none;z-index:-1;transition:opacity .3s ease}
     body::after{content:"";position:fixed;inset:0;background:linear-gradient(90deg,rgba(5,6,10,.8),rgba(5,6,10,.25)),linear-gradient(0deg,#08090c,transparent 70%);pointer-events:none;z-index:-1}
-    .dp-cinema-rail{width:var(--dp-rail-width)!important;min-width:var(--dp-rail-width)!important;overflow:hidden!important;transition:width .24s ease!important;z-index:100!important;background:rgba(8,9,12,.94)!important;backdrop-filter:none!important}
+    .dp-cinema-rail.dp-native-tv-rail-hidden{visibility:visible!important;opacity:1!important;pointer-events:auto!important;transform:none!important}\n    .dp-cinema-rail{width:var(--dp-rail-width)!important;min-width:var(--dp-rail-width)!important;overflow:hidden!important;transition:width .24s ease!important;z-index:100!important;background:rgba(8,9,12,.94)!important;backdrop-filter:none!important}
     .dp-cinema-rail.dp-cinema-expanded,.dp-cinema-rail:focus-within{width:230px!important;min-width:230px!important}
     .dp-cinema-rail:not(.dp-cinema-expanded):not(:focus-within) :is(.nav-label,.sidebar-label,[data-label]){opacity:0!important;visibility:hidden!important}
     .dp-cinema-rail:not(.dp-cinema-expanded):not(:focus-within) :is(a,button){justify-content:flex-start!important}
