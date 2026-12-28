@@ -1,0 +1,29 @@
+name: Dekhopur Windows
+on:
+  push:
+    branches: [pc-windows]
+    paths: ['pc/**']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build desktop client
+        working-directory: pc
+        run: |
+          node --check motion.js
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet publish Desktop.csproj -c Release -r win-x64 -o out
+          if ($LASTEXITCODE) { exit 1 }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $p=Start-Process .\out\Dekhopur.exe -ArgumentList '--self-test' -PassThru
+          if (!$p.WaitForExit(45000) -or $p.ExitCode -ne 0) { Get-Content out\test.log -ErrorAction SilentlyContinue; throw "WebView test failed" }
+          Get-FileHash Output\Dekhopur-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dekhopur-Windows
+          path: pc/Output/Dekhopur-Setup.exe
+          if-no-files-found: error
