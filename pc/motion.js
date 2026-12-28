@@ -33,7 +33,7 @@
   const send=s=>window.chrome?.webview?.postMessage(s);
   window.addEventListener('keydown',e=>{
     if(e.repeat)return;
-    if(e.key==='F11'||e.key==='F8'){e.preventDefault();send(e.key==='F11'?'fullscreen':'couch')}
+    if(['F11','F8','F9'].includes(e.key)){e.preventDefault();send(e.key==='F11'?'fullscreen':e.key==='F8'?'couch':'mini')}
     else if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();send('back')}
   },true);
   const catalogue=!!document.querySelector('main #hero,main #catalog,main .streamcard,main #rows') && !document.querySelector('input[type=password]');
@@ -47,8 +47,8 @@
     document.body.append(nav);
     if(!reduce.matches)document.querySelector('main')?.classList.add('dp-pc-panel');
   }
-  if(!couch&&!reduce.matches&&!sessionStorage.getItem('dpPCIntro')){
-    sessionStorage.setItem('dpPCIntro','1');
+  let showIntro=false;try{showIntro=!sessionStorage.getItem('dpPCIntro');sessionStorage.setItem('dpPCIntro','1')}catch{}
+  if(!couch&&!reduce.matches&&showIntro){
     const intro=document.createElement('div');
     intro.id='dp-pc-intro';intro.setAttribute('aria-hidden','true');intro.innerHTML='<strong>Dekho<em>pur</em></strong>';
     document.body.append(intro);
@@ -70,6 +70,23 @@
     },{passive:true});
     document.addEventListener('pointerout',e=>{if(card&&!card.contains(e.relatedTarget)){card.style.removeProperty('--tilt-x');card.style.removeProperty('--tilt-y');card=null}},{passive:true});
   }
+  // Native video PiP when the current document exposes an HTML video; fallback to the desktop mini window.
+  let pipButton;
+  function refreshPip(){
+    const video=[...document.querySelectorAll('video')].find(v=>v.readyState>=1 && v.clientWidth>120);
+    if(!video){pipButton?.remove();pipButton=null;return}
+    if(pipButton)return;
+    pipButton=document.createElement('button');pipButton.textContent='Mini player';pipButton.title='Picture-in-picture';pipButton.setAttribute('aria-label','Picture-in-picture');
+    Object.assign(pipButton.style,{position:'fixed',bottom:'18px',right:'18px',zIndex:'99999',background:'#15151c',color:'#fff',border:'1px solid #ffffff40',borderRadius:'8px',padding:'10px 15px',cursor:'pointer'});
+    pipButton.onclick=async()=>{try{if(document.pictureInPictureElement){await document.exitPictureInPicture();return}if(document.pictureInPictureEnabled&&video.requestPictureInPicture){await video.requestPictureInPicture();return}}catch{}send('mini')};
+    document.body.append(pipButton);
+  }
+  document.addEventListener('loadedmetadata',refreshPip,true);refreshPip();
+  // Decode a small number of nearby images without forcing full catalogue downloads.
+  const warm=new IntersectionObserver(entries=>{for(const {target,isIntersecting} of entries){if(!isIntersecting)continue;target.decode?.().catch(()=>{});warm.unobserve(target)}},{rootMargin:'240px'});
+  const observeImages=()=>document.querySelectorAll('main img').forEach(img=>{if(!img.complete)warm.observe(img)});
+  observeImages();let imageTimer;
+  new MutationObserver(()=>{clearTimeout(imageTimer);imageTimer=setTimeout(()=>{observeImages();refreshPip()},160)}).observe(document.body,{childList:true,subtree:true});
   // Poll at each display frame only when using a controller. No artificial rendering cap.
   let last=0,buttons=[];
   function gamepad(time){

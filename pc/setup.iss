@@ -1,9 +1,11 @@
 [Setup]
 AppId=Dekhopur.PC
 AppName=Dekhopur
-AppVersion=1.0.0
+AppVersion=1.1.0
 DefaultDirName={localappdata}\Programs\Dekhopur
 PrivilegesRequired=lowest
+CloseApplications=yes
+RestartApplications=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputBaseFilename=Dekhopur-Setup

@@ -2,18 +2,36 @@ name: Dekhopur Windows
 on:
   push:
     branches: [pc-windows]
-    paths: ['pc/**']
+    paths: ['pc/**', '.github/workflows/desktop.yml']
 permissions:
   contents: read
+concurrency:
+  group: dekhopur-windows-release
+  cancel-in-progress: false
 jobs:
   windows:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      - name: Read Windows version
+        id: version
+        working-directory: pc
+        shell: pwsh
+        run: |
+          [xml]$project=Get-Content Desktop.csproj
+          $version=$project.Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Build desktop client
         working-directory: pc
         run: |
           node --check motion.js
+          if ($LASTEXITCODE) { exit 1 }
+          node --check tv-cinema.js
+          if ($LASTEXITCODE) { exit 1 }
+          node --check tv-remote.js
           if ($LASTEXITCODE) { exit 1 }
           dotnet publish Desktop.csproj -c Release -r win-x64 -o out
           if ($LASTEXITCODE) { exit 1 }
@@ -27,3 +45,26 @@ jobs:
           name: Dekhopur-Windows
           path: pc/Output/Dekhopur-Setup.exe
           if-no-files-found: error
+  release:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dekhopur-Windows
+      - name: Publish versioned Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.windows.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          TAG="windows-v$VERSION"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Version already released; not replacing an existing installer."
+            exit 1
+          fi
+          gh release create "$TAG" Dekhopur-Setup.exe --repo "$REPO" --target "$COMMIT" --title "Dekhopur Windows $VERSION" --notes "Windows desktop installer. Built and smoke-tested in CI. Not Authenticode-signed." --latest=false

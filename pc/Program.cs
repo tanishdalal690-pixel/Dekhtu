@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Drawing;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -10,7 +11,40 @@ sealed class Desktop : Form {
     const string Home="https://dekhopur.fun/";
     readonly WebView2 view=new WebView2 { Dock=DockStyle.Fill, DefaultBackgroundColor=Color.FromArgb(10,10,13) };
     readonly Panel bar=new Panel {Dock=DockStyle.Top,Height=46,BackColor=Color.FromArgb(16,16,20)};
-    bool couch, full;
+    bool couch, full, mini, videoFullscreen;
+    Rectangle previousBounds;
+    Size previousMinimum;
+    FormWindowState previousWindowState;
+    readonly Updater updater=new();
+    readonly DiscordPresence discord=new();
+    readonly System.Windows.Forms.Timer updateTimer=new(){Interval=6*60*60*1000};
+    static string SettingsFolder=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Dekhopur");
+    static string DiscordFile=>Path.Combine(SettingsFolder,"discord-id.txt");
+    void Mini(){
+        if(full)Toggle();
+        if(!mini){
+            previousBounds=Bounds;previousWindowState=WindowState;previousMinimum=MinimumSize;
+            WindowState=FormWindowState.Normal;MinimumSize=new Size(340,230);
+            var area=Screen.FromControl(this).WorkingArea;
+            Size=new Size(520,340);Location=new Point(area.Right-Width-16,area.Bottom-Height-16);
+            TopMost=true;bar.Visible=false;Text="Dekhopur • Mini window (F9 to restore)";
+        }else{
+            TopMost=false;MinimumSize=previousMinimum;Bounds=previousBounds;WindowState=previousWindowState;
+            bar.Visible=true;Text="Dekhopur";
+        }
+        mini=!mini;view.Focus();
+    }
+    void DiscordSettings(){
+        using var dialog=new Form{Text="Discord Rich Presence",Size=new Size(470,225),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false};
+        var label=new Label{Text="Optional: enter your Discord application ID to share only ‘Using Dekhopur’. No title, playback history, or login information is shared.",Left=15,Top=15,Width=420,Height=54};
+        var id=new TextBox{Left=15,Top=75,Width=420,PlaceholderText="Discord application ID"};
+        try{if(File.Exists(DiscordFile))id.Text=File.ReadAllText(DiscordFile);}catch{}
+        var save=new Button{Text="Enable",Left=15,Top=115,Width=110};
+        var disable=new Button{Text="Disable",Left=135,Top=115,Width=110};
+        save.Click+=(_,_)=>{var value=id.Text.Trim();if(!DiscordPresence.ValidId(value)){MessageBox.Show(dialog,"Enter a valid numeric application ID.");return;}try{Directory.CreateDirectory(SettingsFolder);File.WriteAllText(DiscordFile,value);discord.Start(value);dialog.Close();}catch(IOException ex){MessageBox.Show(dialog,ex.Message);}};
+        disable.Click+=(_,_)=>{try{if(File.Exists(DiscordFile))File.Delete(DiscordFile);discord.Stop();dialog.Close();}catch(IOException ex){MessageBox.Show(dialog,ex.Message);}};
+        dialog.Controls.AddRange(new Control[]{label,id,save,disable});dialog.ShowDialog(this);
+    }
     FormWindowState saved;
     CoreWebView2 Web=>view.CoreWebView2;
     static bool Trusted(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var u) && u.Scheme=="https" && u.IsDefaultPort &&
@@ -20,6 +54,7 @@ sealed class Desktop : Form {
         return reader.ReadToEnd();
     }
     void Toggle(){
+        if(mini)Mini();
         if(!full) saved=WindowState;
         full=!full;
         WindowState=FormWindowState.Normal;
@@ -50,7 +85,13 @@ sealed class Desktop : Form {
     Desktop(bool test){
         Text="Dekhopur";BackColor=Color.Black;Size=new Size(1360,820);MinimumSize=new Size(860,540);
         StartPosition=FormStartPosition.CenterScreen;
+        KeyPreview=true;
+        KeyDown+=(_,e)=>{if(e.KeyCode==Keys.F9){e.Handled=true;Mini();}else if(e.KeyCode==Keys.F11){e.Handled=true;Toggle();}else if(e.KeyCode==Keys.F8){e.Handled=true;Mode();}};
+        FormClosed+=(_,_)=>{updateTimer.Stop();discord.Dispose();};
+        updateTimer.Tick+=async (_,_)=>await updater.Check(this);
         Controls.Add(view);Controls.Add(bar);
+        Add("Settings",90,()=>{var menu=new ContextMenuStrip();menu.Items.Add("Check for updates",null,async (_,_)=>await updater.Check(this,true));menu.Items.Add("Discord presence",null,(_,_)=>DiscordSettings());menu.Items.Add("Mini window   F9",null,(_,_)=>Mini());menu.Closed+=(_,_)=>menu.Dispose();menu.Show(bar,new Point(Math.Max(0,bar.Width-220),bar.Height));});
+        Add("Mini   F9",90,Mini);
         Add("Fullscreen   F11",135,Toggle);
         Add("Couch mode   F8",150,Mode);
         Add("Reload",82,()=>Web?.Reload());
@@ -69,19 +110,20 @@ sealed class Desktop : Form {
             Web.Settings.IsWebMessageEnabled=true;
             Web.NavigationStarting+=(_,e)=>{if(!test&&!Trusted(e.Uri))e.Cancel=true;};
             Web.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Trusted(e.Uri))Web.Navigate(e.Uri);};
-            Web.ContainsFullScreenElementChanged+=(_,_)=>{if(Web.ContainsFullScreenElement && !full)Toggle();};
+            Web.ContainsFullScreenElementChanged+=(_,_)=>{if(Web.ContainsFullScreenElement && !full){Toggle();videoFullscreen=true;}else if(!Web.ContainsFullScreenElement && videoFullscreen){videoFullscreen=false;if(full)Toggle();}};
             Web.WebMessageReceived+=(_,e)=>{
                 if(!Trusted(e.Source))return;
                 string command; try{command=e.TryGetWebMessageAsString();}catch{return;}
                 if(command=="fullscreen")Toggle();
                 else if(command=="couch")Mode();
+                else if(command=="mini")Mini();
                 else if(command=="back" && view.CanGoBack)view.GoBack();
             };
             Web.NavigationCompleted+=async (_,e)=>{
                 if(test){
                     await Web.ExecuteScriptAsync(motion);
                     var result=await Web.ExecuteScriptAsync("!!document.getElementById('dp-pc') && !!document.querySelector('#dp-pc-rail')");
-                    if(result!="true"||Trusted("https://dekhopur.fun.example.org/")||!Trusted(Home))Environment.Exit(1);
+                    if(result!="true"||!Updater.VersionTag("windows-v1.2.0",out var version)||version<=Updater.Current||Updater.VersionTag("android-v99.0.0",out _)||!DiscordPresence.ValidId("123456789012345678")||DiscordPresence.ValidId("invalid")||Trusted("https://dekhopur.fun.example.org/")||!Trusted(Home))Environment.Exit(1);
                     Environment.Exit(0);
                 }
                 if(!e.IsSuccess||!Trusted(Web.Source))return;
@@ -89,7 +131,11 @@ sealed class Desktop : Form {
                 if(Trusted(Web.Source))await Web.ExecuteScriptAsync(couch?"window.__dpCouch=true;"+motion:motion);
             };
             if(test)Web.NavigateToString("<main><div id='hero'></div><a class='streamcard'>Demo</a></main>");
-            else {foreach(var c in await Web.CookieManager.GetCookiesAsync(Home)) if(c.Name=="dp_tv_layout") Web.CookieManager.DeleteCookie(c); Web.Navigate(Home);}
+            else {foreach(var c in await Web.CookieManager.GetCookiesAsync(Home)) if(c.Name=="dp_tv_layout") Web.CookieManager.DeleteCookie(c); Web.Navigate(Home);
+                try{if(File.Exists(DiscordFile))discord.Start(File.ReadAllText(DiscordFile).Trim());}catch(IOException){}
+                updateTimer.Start();
+                await Task.Delay(4500);if(!IsDisposed)await updater.Check(this);
+            }
           } catch(Exception ex){
             if(test){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.log"),ex.ToString());Environment.Exit(2);}
             MessageBox.Show("Dekhopur could not start. Check that Microsoft Edge WebView2 Runtime is installed.\n"+ex.Message);Close();
