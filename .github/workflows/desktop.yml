@@ -39,6 +39,11 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $p=Start-Process .\out\Dekhopur.exe -ArgumentList '--self-test' -PassThru
           if (!$p.WaitForExit(45000) -or $p.ExitCode -ne 0) { Get-Content out\test.log -ErrorAction SilentlyContinue; throw "WebView test failed" }
+          $installDir=Join-Path $env:RUNNER_TEMP "Dekhopur-installed"
+          $setup=Start-Process .\Output\Dekhopur-Setup.exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="'+$installDir+'"')) -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "Installer failed" }
+          $installed=Start-Process (Join-Path $installDir "Dekhopur.exe") -ArgumentList '--self-test' -PassThru
+          if (!$installed.WaitForExit(45000) -or $installed.ExitCode -ne 0) { Get-Content (Join-Path $installDir "test.log") -ErrorAction SilentlyContinue; throw "Installed app test failed" }
           Get-FileHash Output\Dekhopur-Setup.exe
       - uses: actions/upload-artifact@v4
         with:

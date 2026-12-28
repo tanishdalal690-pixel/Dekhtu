@@ -50,7 +50,7 @@ sealed class Desktop : Form {
     static bool Trusted(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var u) && u.Scheme=="https" && u.IsDefaultPort &&
         (u.Host=="dekhopur.fun"||u.Host=="www.dekhopur.fun"||u.Host=="dekhopur.com"||u.Host=="www.dekhopur.com");
     static string Read(string file){
-        using var reader=new StreamReader(typeof(Desktop).Assembly.GetManifestResourceStream("Dekhopur."+file));
+        using var reader=new StreamReader(typeof(Desktop).Assembly.GetManifestResourceStream("Dekhopur."+file)??throw new FileNotFoundException(file));
         return reader.ReadToEnd();
     }
     void Toggle(){
@@ -123,7 +123,7 @@ sealed class Desktop : Form {
                 if(test){
                     await Web.ExecuteScriptAsync(motion);
                     var result=await Web.ExecuteScriptAsync("!!document.getElementById('dp-pc') && !!document.querySelector('#dp-pc-rail')");
-                    if(result!="true"||!Updater.VersionTag("windows-v1.2.0",out var version)||version<=Updater.Current||Updater.VersionTag("android-v99.0.0",out _)||!DiscordPresence.ValidId("123456789012345678")||DiscordPresence.ValidId("invalid")||Trusted("https://dekhopur.fun.example.org/")||!Trusted(Home))Environment.Exit(1);
+                    if(result!="true"||!Updater.VersionTag("windows-v1.2.0",out var version)||version<=Updater.Current||Updater.VersionTag("android-v99.0.0",out var nonWindowsVersion)||!DiscordPresence.ValidId("123456789012345678")||DiscordPresence.ValidId("invalid")||Trusted("https://dekhopur.fun.example.org/")||!Trusted(Home))Environment.Exit(1);
                     Environment.Exit(0);
                 }
                 if(!e.IsSuccess||!Trusted(Web.Source))return;
