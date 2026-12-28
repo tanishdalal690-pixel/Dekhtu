@@ -135,6 +135,11 @@
     return [surface, ...Array.from(parent.querySelectorAll(PLAYER_CONTROLS)).filter(e=>shown(e)&&!e.contains(surface))];
   }
   function handle(command) {
+    if (window.__dpCinemaKey && window.__dpCinemaKey(command)) return {action:'handled'};
+    if (command==='ok' && window.__dpCinemaKey && document.activeElement.matches('#menu a,.tile,#openTitle')) {
+      document.activeElement.click();
+      return {action:'handled'};
+    }
     syncRail();
     wakePlayer();
     if (['play','pause','toggle','stop','rewind','forward'].includes(command)) return media(command);
@@ -186,3 +191,4 @@
   syncRail();
   wakePlayer();
 })();
+
