@@ -1,0 +1,35 @@
+#include <windows.h>
+100 DIALOGEX 0, 0, 260, 143
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dekhopur - Compatibility Edition"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "DEKHOPUR", -1, 12, 10, 235, 14
+    LTEXT "Open Dekhopur in your default browser. This lightweight launcher is for older Windows computers.", -1, 12, 29, 236, 23
+    LTEXT "Windows 7, 8 and 8.1 are no longer supported by Microsoft. For login and streaming, use a currently supported Windows version and browser.", -1, 12, 58, 236, 34
+    DEFPUSHBUTTON "Open Dekhopur", 101, 12, 105, 100, 25
+    PUSHBUTTON "Desktop edition", 102, 118, 105, 81, 25
+    PUSHBUTTON "Exit", IDCANCEL, 205, 105, 43, 25
+END
+1 RT_MANIFEST "Launcher.manifest"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904b0"
+  BEGIN
+   VALUE "FileDescription", "Dekhopur Compatibility Edition"
+   VALUE "ProductName", "Dekhopur"
+   VALUE "FileVersion", "1.0.0"
+   VALUE "ProductVersion", "1.0.0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x0409, 1200
+ END
+END

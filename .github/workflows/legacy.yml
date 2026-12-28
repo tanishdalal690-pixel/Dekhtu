@@ -1,0 +1,49 @@
+name: Dekhopur Windows Compatibility
+on:
+  push:
+    branches: [pc-windows]
+    paths: ['legacy/**', '.github/workflows/legacy.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Win32 launcher
+        working-directory: legacy
+        shell: cmd
+        run: build.cmd
+      - name: Verify native executable and startup
+        working-directory: legacy
+        shell: pwsh
+        run: |
+          $p=Start-Process .\Dekhopur-Compatibility.exe -ArgumentList '--self-test' -PassThru
+          if (!$p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw 'Native startup self-test failed' }
+          $bytes=[IO.File]::ReadAllBytes((Resolve-Path .\Dekhopur-Compatibility.exe))
+          $pe=[BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x14c) { throw 'Not an x86 binary' }
+          $optional=$pe+24
+          if ([BitConverter]::ToUInt16($bytes,$optional+48) -ne 6 -or [BitConverter]::ToUInt16($bytes,$optional+50) -ne 1) { throw 'Incorrect minimum subsystem 6.01' }
+          Get-FileHash .\Dekhopur-Compatibility.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dekhopur-Compatibility
+          path: legacy/Dekhopur-Compatibility.exe
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dekhopur-Compatibility
+      - name: Publish compatibility launcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh release create windows-compat-v1.0.0 Dekhopur-Compatibility.exe --repo "$REPO" --target "$SHA" --latest=false --title "Dekhopur Compatibility Edition 1.0" --notes "Portable x86 launcher intended for Windows 7, 8, 8.1 and newer. Uses default browser, no obsolete embedded runtime. Windows 10/11 desktop edition is separate. Native startup verified on Windows CI; old operating systems not physically tested. Unsigned."
