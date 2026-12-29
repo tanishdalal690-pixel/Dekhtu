@@ -72,15 +72,32 @@ html[data-dp-love-war] #hero{border-bottom:1px solid #a97a4e55!important}
 @keyframes lw-title-reveal{from{opacity:0;transform:translateY(20px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:750px){:root{--lw-art:url('/__dp-love-war/v2/palace-small.webp')}html[data-dp-love-war] body{background:linear-gradient(180deg,#10070baf,#16090de0 650px,#10070b),var(--lw-art) center top/auto 730px no-repeat!important}#dpLwBar #dpLwToggle{min-height:42px}#dpLwBanner{min-height:440px;align-items:end;background-position:67% center}#dpLwBanner:before{background:linear-gradient(0deg,#10060bf5 0%,#10060bd0 32%,#10060b45 68%,#10060b25),linear-gradient(90deg,#10060b74,transparent 82%)}#dpLwBanner:after{inset:8px}#dpLwBanner .lw-copy{max-width:100%;width:100%;padding:27px 24px 32px}#dpLwBanner .lw-heading{font-size:clamp(60px,15vw,86px)!important}#dpLwBanner .lw-particle:nth-child(n+12){display:none}#dpLwBanner .lw-kicker{font-size:10px;letter-spacing:.16em}#dpLwRibbon{min-height:78px}}
 @media(prefers-reduced-motion:reduce){#dpLwBanner .lw-particle{display:none!important}#dpLwToggle,html[data-dp-love-war] :is(.streamcard,.rankcard,.poster-card){transition:none!important}#dpLwIntro *{animation:none!important}}
+
+/* Authenticated-shell integration: match the app's higher-specificity mobile rules. */
+html[data-dp-love-war].dp-home body,html[data-dp-love-war].dp-clean-home body{background:linear-gradient(180deg,#160910a6,#1d0a13d9 48%,#12080cf5),var(--lw-art) center top/cover fixed no-repeat!important}
+html[data-dp-love-war].dp-home body header,html[data-dp-love-war].dp-clean-home body header{background:linear-gradient(110deg,#200c15,#431421 55%,#1e0c14)!important;box-shadow:0 1px 0 #b5855266!important;border-bottom:1px solid #be935b55!important}
+html[data-dp-love-war].dp-clean-home body header .dp-home-link .dpmark svg path{fill:#e7bd76!important}
+html[data-dp-love-war].dp-clean-home body header .dp-home-link .dpmark{border:1px solid #d5a765!important;background:#401425!important;border-radius:50%!important;padding:3px!important;filter:none!important}
+html[data-dp-love-war].dp-clean-home body header .dp-home-link{color:#f7d99d!important}
+html[data-dp-love-war].dp-clean-home body main>#hero{margin-top:0!important;width:var(--dp-lw-viewport,100%)!important;max-width:none!important;margin-inline:calc((100% - var(--dp-lw-viewport,100%))/2)!important}
+html[data-dp-love-war].dp-home body .dock{background:linear-gradient(135deg,#40101fd9,#1b0b14f5)!important;border-color:#bf895866!important}
+html[data-dp-love-war].dp-home body .dock.dp-tabs-ready a.dp-current{color:#f0c57e!important}
+html[data-dp-love-war].dp-home body .dock.dp-tabs-ready .dp-tab-glass{background:linear-gradient(135deg,#c8965a44,#8b204450)!important;border-color:#ba8b5844!important}
+html[data-dp-love-war].dp-home body .chips a{background:#32111e!important;border-color:#bd8d5655!important;color:#f4d7b0!important}
+html[data-dp-love-war].dp-clean-home body main h2,html[data-dp-love-war].dp-clean-home body main h3{color:#f5d9ad!important}
+html[data-dp-love-war] body main>#dpLwBanner:not([hidden]){display:grid!important;position:relative!important;inset:auto!important;z-index:1!important;overflow:hidden!important;box-sizing:border-box!important;width:var(--dp-lw-vw,100%)!important;max-width:none!important;margin:0 calc((100% - var(--dp-lw-vw,100%))/2) 0!important;padding:0!important;border-radius:0!important;background:#18090c var(--lw-art) center 53%/cover no-repeat!important;box-shadow:none!important}
+html[data-dp-love-war] body main>#dpLwRibbon:not([hidden]){display:flex!important;position:relative!important;width:var(--dp-lw-vw,100%)!important;max-width:none!important;margin:0 calc((100% - var(--dp-lw-vw,100%))/2) 12px!important;border-radius:0!important;background:linear-gradient(90deg,#1c0a11ed,#38101b9e 50%,#1d080b48),var(--lw-art) center 44%/cover no-repeat!important;box-shadow:none!important}
+html body header #dpLwToggle{display:inline-flex!important;position:relative!important;visibility:visible!important;opacity:1!important;z-index:2!important;margin:0 5px!important;flex:0 0 auto!important;min-width:0!important;min-height:36px!important}
+@media(max-width:750px){html[data-dp-love-war] body main>#dpLwBanner:not([hidden]){background-position:67% center!important}html[data-dp-love-war].dp-clean-home body,html[data-dp-love-war].dp-home body{background:linear-gradient(180deg,#10070b9e,#180b11d5 570px,#160910),var(--lw-art) center top/auto 760px no-repeat!important}html body header #dpLwToggle{padding:7px 8px!important;margin:0 2px!important;font-size:10px!important;gap:4px!important;min-height:36px!important;white-space:nowrap!important}html body header #dpLwToggle .lw-diamond{font-size:13px!important}html[data-dp-love-war].dp-clean-home body main>#hero{height:clamp(260px,72vw,320px)!important;min-height:260px!important}}
 </style>
 <script id="dp-love-war-script">(()=>{
 'use strict';
-const root=document.documentElement,key='dp-love-war-mode-2027',routes=new Set(['/','/browse','/continue','/my-list','/title']);
+const root=document.documentElement,key='dp-love-war-takeover-v3',routes=new Set(['/','/browse','/continue','/my-list','/title']);
 if(!routes.has(location.pathname)||root.hasAttribute('data-dp-love-war-mounted'))return;
 if(/Android TV|AFTB|AFTM|AFTT|SmartTV|GoogleTV/i.test(navigator.userAgent)||new URLSearchParams(location.search).get('tv')==='1')return;
 root.setAttribute('data-dp-love-war-mounted','');
 function start(){
- const header=document.querySelector('header'),main=document.querySelector('main'),anchor=header||main;
+ const header=document.querySelector('header'),main=document.querySelector('main'),anchor=header||main,appShell=!!document.querySelector('header .dpbrand, #hero');
  if(!anchor)return;
  const brand=header?.querySelector('.dp-home-link, a.brand, a[href="/"]');brand?.classList.add('dp-lw-branded');
  if(header&&brand&&header.children.length===2)header.classList.add('dp-lw-compact-header');
@@ -91,18 +108,18 @@ function start(){
  if(header)header.after(bar);else main.before(bar);
  const banner=document.createElement('section');banner.id='dpLwBanner';banner.setAttribute('aria-label','Love & War event');banner.hidden=true;
  banner.innerHTML='<div class="lw-particles" aria-hidden="true"></div><div class="lw-copy"><div class="lw-kicker">Dekhopur cinematic event</div><h2 class="lw-heading">Love <span>&amp;</span><br>War</h2><div class="lw-line" aria-hidden="true">✦</div><p class="lw-sub">2 January 2027</p><a class="lw-link" href="/browse">Explore catalogue <span aria-hidden="true">→</span></a></div>';
- bar.after(banner);
+ if(appShell&&main)main.prepend(banner);else bar.after(banner);
  const ribbon=document.createElement('section');ribbon.id='dpLwRibbon';ribbon.setAttribute('aria-label','Love & War event');ribbon.hidden=true;ribbon.innerHTML='<strong>Love &amp; War</strong><small>Special event<br>2 January 2027</small>';banner.after(ribbon);
- const mq=matchMedia('(max-width:750px)');
- function fit(){const w=root.clientWidth;for(const el of [banner,ribbon])if(el.style.getPropertyValue('--dp-lw-vw')!==w+'px')el.style.setProperty('--dp-lw-vw',w+'px');if(header&&!mq.matches){if(toggle.parentElement!==header){if(header.classList.contains('dp-lw-compact-header'))header.insertBefore(toggle,header.lastElementChild);else header.append(toggle)}bar.hidden=true}else{if(toggle.parentElement!==bar)bar.append(toggle);bar.hidden=false}}
- fit();window.addEventListener('resize',fit,{passive:true});window.addEventListener('load',fit,{once:true});if('ResizeObserver' in window)new ResizeObserver(fit).observe(root);
- const particles=banner.querySelector('.lw-particles');
- for(let i=0;i<22;i++){const p=document.createElement('i');p.className='lw-particle'+(i%3===0?' gold':'');p.style.setProperty('--x',String((i*37+9)%100)+'%');p.style.setProperty('--w',String(7+i%7)+'px');p.style.setProperty('--duration',String(8+i%6)+'s');p.style.setProperty('--delay',String(-i*.83)+'s');particles.append(p)}
  let active=true,visible=true;
  try{active=localStorage.getItem(key)!=='off'}catch{}
+ const mq=matchMedia('(max-width:750px)');
+ function fit(){const w=root.clientWidth;if(root.style.getPropertyValue('--dp-lw-viewport')!==w+'px')root.style.setProperty('--dp-lw-viewport',w+'px');for(const el of [banner,ribbon])if(el.style.getPropertyValue('--dp-lw-vw')!==w+'px')el.style.setProperty('--dp-lw-vw',w+'px');if(header&&(appShell||!mq.matches)){if(toggle.parentElement!==header){if(appShell){const install=header.querySelector('#dpInstallLink');header.insertBefore(toggle,install||header.lastElementChild)}else if(header.classList.contains('dp-lw-compact-header'))header.insertBefore(toggle,header.lastElementChild);else header.append(toggle)}bar.hidden=true}else{if(toggle.parentElement!==bar)bar.append(toggle);bar.hidden=false}label.textContent=(appShell&&mq.matches)?'Love & War':(active?'Love & War: On':'Love & War: Off')}
+ fit();window.addEventListener('resize',fit,{passive:true});window.addEventListener('load',fit,{once:true});if('ResizeObserver' in window)new ResizeObserver(fit).observe(root);if(header&&'MutationObserver' in window)new MutationObserver(()=>{if(toggle.parentElement!==header&&appShell)fit()}).observe(header,{childList:true});
+ const particles=banner.querySelector('.lw-particles');
+ for(let i=0;i<22;i++){const p=document.createElement('i');p.className='lw-particle'+(i%3===0?' gold':'');p.style.setProperty('--x',String((i*37+9)%100)+'%');p.style.setProperty('--w',String(7+i%7)+'px');p.style.setProperty('--duration',String(8+i%6)+'s');p.style.setProperty('--delay',String(-i*.83)+'s');particles.append(p)}
  const reduce=matchMedia('(prefers-reduced-motion:reduce)');
  function pause(){banner.toggleAttribute('data-paused',document.hidden||!visible||!active)}
- function apply(on){active=on;root.toggleAttribute('data-dp-love-war',on);toggle.setAttribute('aria-pressed',String(on));toggle.title=on?'Turn Love & War off':'Turn Love & War on';label.textContent=on?'Love & War: On':'Love & War: Off';banner.hidden=!on||location.pathname!=='/';ribbon.hidden=!on||!['/browse','/continue','/my-list'].includes(location.pathname);pause();requestAnimationFrame(fit)}
+ function apply(on){active=on;root.toggleAttribute('data-dp-love-war',on);toggle.setAttribute('aria-pressed',String(on));toggle.title=on?'Turn Love & War off':'Turn Love & War on';label.textContent=appShell&&mq.matches?'Love & War':(on?'Love & War: On':'Love & War: Off');toggle.setAttribute('aria-label',on?'Love & War mode on. Turn off':'Love & War mode off. Turn on');banner.hidden=!on||location.pathname!=='/';ribbon.hidden=!on||!['/browse','/continue','/my-list'].includes(location.pathname);pause();requestAnimationFrame(fit)}
  function reveal(){
   if(reduce.matches||document.hidden||location.pathname==='/title'||document.getElementById('dpLwIntro'))return;
   const modal=document.createElement('dialog');if(typeof modal.showModal!=='function')return;
@@ -121,7 +138,7 @@ function start(){
  if('IntersectionObserver' in window)new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;pause()},{threshold:0}).observe(banner);
  window.addEventListener('popstate',()=>apply(active));window.addEventListener('pageshow',()=>apply(active));
  apply(active);fit();requestAnimationFrame(fit);
- if(active&&location.pathname==='/'&&!reduce.matches){try{if(!sessionStorage.getItem('dp-love-war-intro-v2')){sessionStorage.setItem('dp-love-war-intro-v2','1');reveal()}}catch{}}
+ if(active&&location.pathname==='/'&&!reduce.matches){try{if(!sessionStorage.getItem('dp-love-war-intro-v3')){sessionStorage.setItem('dp-love-war-intro-v3','1');reveal()}}catch{}}
 }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();</script>
