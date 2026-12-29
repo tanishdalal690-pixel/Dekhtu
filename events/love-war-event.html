@@ -89,6 +89,8 @@ html[data-dp-love-war] body main>#dpLwBanner:not([hidden]){display:grid!importan
 html[data-dp-love-war] body main>#dpLwRibbon:not([hidden]){display:flex!important;position:relative!important;width:var(--dp-lw-vw,100%)!important;max-width:none!important;margin:0 calc((100% - var(--dp-lw-vw,100%))/2) 12px!important;border-radius:0!important;background:linear-gradient(90deg,#1c0a11ed,#38101b9e 50%,#1d080b48),var(--lw-art) center 44%/cover no-repeat!important;box-shadow:none!important}
 html body header #dpLwToggle{display:inline-flex!important;position:relative!important;visibility:visible!important;opacity:1!important;z-index:2!important;margin:0 5px!important;flex:0 0 auto!important;min-width:0!important;min-height:36px!important}
 @media(max-width:750px){html[data-dp-love-war] body main>#dpLwBanner:not([hidden]){background-position:67% center!important}html[data-dp-love-war].dp-clean-home body,html[data-dp-love-war].dp-home body{background:linear-gradient(180deg,#10070b9e,#180b11d5 570px,#160910),var(--lw-art) center top/auto 760px no-repeat!important}html body header #dpLwToggle{padding:7px 8px!important;margin:0 2px!important;font-size:10px!important;gap:4px!important;min-height:36px!important;white-space:nowrap!important}html body header #dpLwToggle .lw-diamond{font-size:13px!important}html[data-dp-love-war].dp-clean-home body main>#hero{height:clamp(260px,72vw,320px)!important;min-height:260px!important}}
+/* The event is the only home hero while Love & War is active. */
+html[data-dp-love-war] body main:has(>#dpLwBanner:not([hidden]))>#hero{display:none!important}
 </style>
 <script id="dp-love-war-script">(()=>{
 'use strict';
