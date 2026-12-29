@@ -91,6 +91,31 @@ html body header #dpLwToggle{display:inline-flex!important;position:relative!imp
 @media(max-width:750px){html[data-dp-love-war] body main>#dpLwBanner:not([hidden]){background-position:67% center!important}html[data-dp-love-war].dp-clean-home body,html[data-dp-love-war].dp-home body{background:linear-gradient(180deg,#10070b9e,#180b11d5 570px,#160910),var(--lw-art) center top/auto 760px no-repeat!important}html body header #dpLwToggle{padding:7px 8px!important;margin:0 2px!important;font-size:10px!important;gap:4px!important;min-height:36px!important;white-space:nowrap!important}html body header #dpLwToggle .lw-diamond{font-size:13px!important}html[data-dp-love-war].dp-clean-home body main>#hero{height:clamp(260px,72vw,320px)!important;min-height:260px!important}}
 /* The event is the only home hero while Love & War is active. */
 html[data-dp-love-war] body main:has(>#dpLwBanner:not([hidden]))>#hero{display:none!important}
+
+/* Live countdown and official cast links. No network requests are used by the timer. */
+#dpLwBanner .lw-count-label{font:700 10px/1.3 system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#e9c28a;margin:0 0 8px}
+#dpLwBanner .lw-count{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-width:340px;margin:0 0 11px;color:#ffe1ab;font-family:system-ui,sans-serif}
+#dpLwBanner .lw-count>span{display:grid;gap:2px;justify-items:center;padding:7px 5px;background:#260b14d9;border:1px solid #b68b556b;border-radius:5px}
+#dpLwBanner .lw-count b{font:600 27px/1.05 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.025em}
+#dpLwBanner .lw-count small{font:700 9px/1.2 system-ui,sans-serif;letter-spacing:.07em;color:#d9b680;text-transform:uppercase}
+#dpLwBanner .lw-event-count{font:600 11px/1.5 system-ui,sans-serif;color:#e7c59c;letter-spacing:.02em;margin:0 0 16px}
+#dpLwBanner .lw-sub{margin-bottom:12px}
+#dpLwCast[hidden]{display:none!important}
+#dpLwCast,#dpLwCast *{box-sizing:border-box}
+#dpLwCast:not([hidden]){display:block!important;position:relative!important;isolation:isolate;padding:20px clamp(14px,4vw,40px) 24px!important;margin:0 0 14px!important;background:linear-gradient(135deg,#32131f,#180b13 60%)!important;border:1px solid #9c724a55!important;box-shadow:none!important;border-radius:0!important;color:#f4d6a5}
+#dpLwCast .lw-cast-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:12px}
+#dpLwCast .lw-cast-heading h2{font:400 clamp(21px,3.8vw,30px)/1.15 Georgia,serif!important;margin:0!important;padding:0!important;min-height:0!important;color:#f9d79e!important;background:none!important}
+#dpLwCast .lw-cast-heading a{font:700 11px/1.4 system-ui,sans-serif;color:#edca91;text-decoration:none;text-align:right;flex:none}
+#dpLwCast .lw-cast-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#dpLwCast .lw-cast-card{display:flex;min-width:0;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:16px;min-height:112px;padding:13px 11px;border:1px solid #b98b5459;border-radius:5px;background:linear-gradient(135deg,#40131f,#22101a);color:#f6dfbb;text-decoration:none!important;transition:background .18s,border-color .18s}
+#dpLwCast .lw-cast-card:nth-child(2){background:linear-gradient(135deg,#541c2a,#211018)}
+#dpLwCast .lw-cast-card:nth-child(3){background:linear-gradient(135deg,#382119,#201018)}
+#dpLwCast .lw-cast-card strong{font:400 clamp(17px,2.7vw,30px)/1.05 Georgia,serif;color:#f9ddb1;word-break:normal;overflow-wrap:anywhere}
+#dpLwCast .lw-cast-card span{font:700 10px/1.25 system-ui,sans-serif;color:#dfb77d}
+#dpLwCast .lw-cast-card:hover{border-color:#dfbc83;background:#55172a}
+#dpLwCast a:focus-visible{outline:2px solid #f1d3a4;outline-offset:2px}
+@media(max-width:750px){#dpLwBanner .lw-copy{padding-top:32px!important;padding-bottom:26px!important}#dpLwBanner .lw-heading{margin:12px 0!important}#dpLwBanner .lw-line{margin:17px 0 10px!important}#dpLwBanner .lw-count b{font-size:25px}#dpLwCast:not([hidden]){padding:14px 10px 15px!important}#dpLwCast .lw-cast-grid{gap:6px}#dpLwCast .lw-cast-card{padding:10px 7px;min-height:95px;gap:11px}#dpLwCast .lw-cast-card strong{font-size:17px}#dpLwCast .lw-cast-card span{font-size:10px}}
+@media(prefers-reduced-motion:reduce){#dpLwCast .lw-cast-card{transition:none}}
 </style>
 <script id="dp-love-war-script">(()=>{
 'use strict';
@@ -109,9 +134,17 @@ function start(){
  const icon=document.createElement('span');icon.className='lw-diamond';icon.setAttribute('aria-hidden','true');icon.textContent='✦';const label=document.createElement('span');label.textContent='Love & War';toggle.append(icon,label);bar.append(toggle);
  if(header)header.after(bar);else main.before(bar);
  const banner=document.createElement('section');banner.id='dpLwBanner';banner.setAttribute('aria-label','Love & War event');banner.hidden=true;
- banner.innerHTML='<div class="lw-particles" aria-hidden="true"></div><div class="lw-copy"><div class="lw-kicker">Dekhopur cinematic event</div><h2 class="lw-heading">Love <span>&amp;</span><br>War</h2><div class="lw-line" aria-hidden="true">✦</div><p class="lw-sub">2 January 2027</p><a class="lw-link" href="/browse">Explore catalogue <span aria-hidden="true">→</span></a></div>';
+ banner.innerHTML='<div class="lw-particles" aria-hidden="true"></div><div class="lw-copy"><div class="lw-kicker">Dekhopur cinematic event</div><h2 class="lw-heading">Love <span>&amp;</span><br>War</h2><div class="lw-line" aria-hidden="true">✦</div><p class="lw-count-label">In cinemas · 21 Jan 2027</p><div class="lw-count" role="timer" aria-live="off" aria-label="Time until theatrical release day"><span><b data-lw-unit="days">—</b><small>Days</small></span><span><b data-lw-unit="hours">—</b><small>Hours</small></span><span><b data-lw-unit="mins">—</b><small>Mins</small></span><span><b data-lw-unit="secs">—</b><small>Secs</small></span></div><p class="lw-event-count">Dekhopur event · 2 January</p><a class="lw-link" href="/browse">Explore catalogue <span aria-hidden="true">→</span></a></div>';
  if(appShell&&main)main.prepend(banner);else bar.after(banner);
  const ribbon=document.createElement('section');ribbon.id='dpLwRibbon';ribbon.setAttribute('aria-label','Love & War event');ribbon.hidden=true;ribbon.innerHTML='<strong>Love &amp; War</strong><small>Special event<br>2 January 2027</small>';banner.after(ribbon);
+ const cast=document.createElement('section');cast.id='dpLwCast';cast.setAttribute('aria-label','Love & War cast and first-look posters');cast.hidden=true;
+ cast.innerHTML='<div class="lw-cast-heading"><h2>Official first looks</h2><a href="https://www.youtube.com/watch?v=Tu2Akm0mWTM" target="_blank" rel="noopener noreferrer">Official trailer ↗</a></div><div class="lw-cast-grid"><a class="lw-cast-card" href="https://www.cinemaexpress.com/hindi/news/2026/Sep/24/love-war-first-look-ranbir-kapoor-sports-bruised-arm-in-sanjay-leela-bhansalis-film" target="_blank" rel="noopener noreferrer"><strong>Ranbir<br>Kapoor</strong><span>View poster ↗</span></a><a class="lw-cast-card" href="https://www.instagram.com/p/DdstM59Irx2/" target="_blank" rel="noopener noreferrer"><strong>Alia<br>Bhatt</strong><span>View poster ↗</span></a><a class="lw-cast-card" href="https://news.abplive.com/entertainment/movies/vicky-kaushal-first-look-poster-love-and-war-alia-bhatt-ranbir-kapoor-1868410" target="_blank" rel="noopener noreferrer"><strong>Vicky<br>Kaushal</strong><span>View poster ↗</span></a></div>';
+ banner.after(cast);
+ const releaseAt=Date.parse('2027-01-21T00:00:00+05:30'),eventAt=Date.parse('2027-01-02T00:00:00+05:30');
+ const units=[...banner.querySelectorAll('[data-lw-unit]')],eventLine=banner.querySelector('.lw-event-count'),releaseLabel=banner.querySelector('.lw-count-label');
+ let countdownTimer=0;
+ function updateClock(){const now=Date.now(),seconds=Math.max(0,Math.floor((releaseAt-now)/1000)),sec=Math.max(0,Math.floor((eventAt-now)/1000)),values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];units.forEach((el,i)=>{const value=String(values[i]).padStart(2,'0');if(el.textContent!==value)el.textContent=value});releaseLabel.textContent=now>=releaseAt?'Release day has arrived':'In cinemas · 21 Jan 2027';eventLine.textContent=now>=eventAt?'Dekhopur event · Now active':'Dekhopur event starts in '+Math.floor(sec/86400)+'d '+String(Math.floor(sec/3600)%24).padStart(2,'0')+'h '+String(Math.floor(sec/60)%60).padStart(2,'0')+'m'}
+ function syncClock(){const run=active&&location.pathname==='/'&&!document.hidden;clearInterval(countdownTimer);countdownTimer=0;if(run){updateClock();countdownTimer=setInterval(updateClock,1000)}}
  let active=true,visible=true;
  try{active=localStorage.getItem(key)!=='off'}catch{}
  const mq=matchMedia('(max-width:750px)');
@@ -121,7 +154,7 @@ function start(){
  for(let i=0;i<22;i++){const p=document.createElement('i');p.className='lw-particle'+(i%3===0?' gold':'');p.style.setProperty('--x',String((i*37+9)%100)+'%');p.style.setProperty('--w',String(7+i%7)+'px');p.style.setProperty('--duration',String(8+i%6)+'s');p.style.setProperty('--delay',String(-i*.83)+'s');particles.append(p)}
  const reduce=matchMedia('(prefers-reduced-motion:reduce)');
  function pause(){banner.toggleAttribute('data-paused',document.hidden||!visible||!active)}
- function apply(on){active=on;root.toggleAttribute('data-dp-love-war',on);toggle.setAttribute('aria-pressed',String(on));toggle.title=on?'Turn Love & War off':'Turn Love & War on';label.textContent=appShell&&mq.matches?'Love & War':(on?'Love & War: On':'Love & War: Off');toggle.setAttribute('aria-label',on?'Love & War mode on. Turn off':'Love & War mode off. Turn on');banner.hidden=!on||location.pathname!=='/';ribbon.hidden=!on||!['/browse','/continue','/my-list'].includes(location.pathname);pause();requestAnimationFrame(fit)}
+ function apply(on){active=on;root.toggleAttribute('data-dp-love-war',on);toggle.setAttribute('aria-pressed',String(on));toggle.title=on?'Turn Love & War off':'Turn Love & War on';label.textContent=appShell&&mq.matches?'Love & War':(on?'Love & War: On':'Love & War: Off');toggle.setAttribute('aria-label',on?'Love & War mode on. Turn off':'Love & War mode off. Turn on');banner.hidden=!on||location.pathname!=='/';ribbon.hidden=!on||!['/browse','/continue','/my-list'].includes(location.pathname);cast.hidden=!on||location.pathname!=='/';pause();syncClock();requestAnimationFrame(fit)}
  function reveal(){
   if(reduce.matches||document.hidden||location.pathname==='/title'||document.getElementById('dpLwIntro'))return;
   const modal=document.createElement('dialog');if(typeof modal.showModal!=='function')return;
@@ -136,7 +169,7 @@ function start(){
  }
  toggle.addEventListener('click',()=>{apply(!active);try{localStorage.setItem(key,active?'on':'off')}catch{}if(active)reveal()});
  window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue!=='off')});
- document.addEventListener('visibilitychange',pause);
+ document.addEventListener('visibilitychange',()=>{pause();syncClock()});window.addEventListener('pagehide',()=>clearInterval(countdownTimer));
  if('IntersectionObserver' in window)new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;pause()},{threshold:0}).observe(banner);
  window.addEventListener('popstate',()=>apply(active));window.addEventListener('pageshow',()=>apply(active));
  apply(active);fit();requestAnimationFrame(fit);
