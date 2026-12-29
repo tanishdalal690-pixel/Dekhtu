@@ -5,7 +5,7 @@
 #dpLwToggle[aria-pressed=true]{background:#dfbc7d;color:#290c11;border-color:#f5d7a1}
 #dpLwToggle:focus-visible,#dpLwBanner a:focus-visible{outline:3px solid #ffe5ad;outline-offset:3px}
 #dpLwBanner[hidden],#dpLwBar[hidden]{display:none!important}
-#dpLwBanner{position:relative;isolation:isolate;width:100%;min-height:clamp(300px,33vw,490px);display:grid;align-items:center;overflow:hidden;background:radial-gradient(ellipse at 80% 42%,#b14237 0,#641421 28%,#260b12 56%,#10090a 84%);border-block:1px solid #ae81475e;container-type:inline-size;color:#f9e2b9}
+#dpLwBanner{position:relative;isolation:isolate;width:var(--dp-lw-vw,100%);max-width:none!important;margin-inline:calc((100% - var(--dp-lw-vw,100%))/2);min-height:clamp(300px,33vw,490px);display:grid;align-items:center;overflow:hidden;background:radial-gradient(ellipse at 80% 42%,#b14237 0,#641421 28%,#260b12 56%,#10090a 84%);border-block:1px solid #ae81475e;container-type:inline-size;color:#f9e2b9}
 #dpLwBanner .lw-silk{position:absolute;inset:0;z-index:-2;background:repeating-linear-gradient(115deg,transparent 0,#450c1611 10%,#e7745222 15%,#14070a50 21%,transparent 28%),linear-gradient(90deg,#10090b 4%,#1c0b10c9 43%,transparent 80%);pointer-events:none}
 #dpLwBanner .lw-arch{position:absolute;z-index:-1;width:min(48%,640px);height:126%;right:5%;top:9%;border:1px solid #e6b77a78;border-radius:50% 50% 5% 5%;background:radial-gradient(ellipse at 50% 20%,#fcce8e59,#8e252160 32%,#1c090d10 70%);box-shadow:inset 0 0 0 8px #e6b77a12,inset 0 0 0 10px #e6b77a45,0 0 55px #e6582422;pointer-events:none}
 #dpLwBanner .lw-arch:before{content:"";position:absolute;inset:5% 7% 0;border:1px solid #eac48270;border-radius:50% 50% 0 0}
@@ -53,6 +53,8 @@ function start(){
  const banner=document.createElement('section');banner.id='dpLwBanner';banner.setAttribute('aria-label','Love & War event');banner.hidden=true;
  banner.innerHTML='<div class="lw-silk" aria-hidden="true"></div><div class="lw-arch" aria-hidden="true"></div><div class="lw-visual" aria-hidden="true"><div class="lw-rose"></div></div><div class="lw-particles" aria-hidden="true"></div><div class="lw-copy"><div class="lw-kicker">Dekhopur · Special event</div><h2 class="lw-heading">Love <span>&amp;</span><br>War</h2><div class="lw-line" aria-hidden="true"></div><p class="lw-sub">Event begins 2 January 2027</p><a class="lw-link" href="/browse">Explore catalogue <span aria-hidden="true">→</span></a></div>';
  bar.after(banner);
+ function fitBanner(){banner.style.setProperty('--dp-lw-vw',document.documentElement.clientWidth+'px')}
+ fitBanner();window.addEventListener('resize',fitBanner,{passive:true});
  if(Date.now()>=Date.parse('2027-01-02T00:00:00+05:30'))banner.querySelector('.lw-sub').textContent='Limited-time event · 2 January 2027';
  const rose=banner.querySelector('.lw-rose');
  for(let i=0;i<10;i++){const p=document.createElement('i');p.style.setProperty('--rot',String(i*137.5)+'deg');p.style.setProperty('--scale',String(1-i*.067));rose.append(p)}
