@@ -116,6 +116,41 @@ html[data-dp-love-war] body main:has(>#dpLwBanner:not([hidden]))>#hero{display:n
 #dpLwCast a:focus-visible{outline:2px solid #f1d3a4;outline-offset:2px}
 @media(max-width:750px){#dpLwBanner .lw-copy{padding-top:32px!important;padding-bottom:26px!important}#dpLwBanner .lw-heading{margin:12px 0!important}#dpLwBanner .lw-line{margin:17px 0 10px!important}#dpLwBanner .lw-count b{font-size:25px}#dpLwCast:not([hidden]){padding:14px 10px 15px!important}#dpLwCast .lw-cast-grid{gap:6px}#dpLwCast .lw-cast-card{padding:10px 7px;min-height:95px;gap:11px}#dpLwCast .lw-cast-card strong{font-size:17px}#dpLwCast .lw-cast-card span{font-size:10px}}
 @media(prefers-reduced-motion:reduce){#dpLwCast .lw-cast-card{transition:none}}
+
+/* Royal catalogue detailing — no additional boxes around the posters. */
+@media(max-width:800px){html[data-dp-love-war].dp-clean-home body #extraRails .dp-home-railwrap{width:var(--dp-lw-viewport,100%)!important;max-width:none!important;margin-inline:calc((100% - var(--dp-lw-viewport,100%))/2)!important}}
+html[data-dp-love-war] body main :is(#dpContinueHome,#dpDiscoveryRows,#extraRails,section[id^="dp-genre-"],.dp-home-railwrap) > :is(h2,h3):not(.lw-heading),
+html[data-dp-love-war] body main :is(#catalogHeading,.rail-title,.rail-heading,.stream-heading),
+html[data-dp-love-war] body main > :is(h2,h3):not(.lw-heading){
+ position:relative!important;padding-inline-start:13px!important;
+ border-inline-start:1px solid #a9784c!important;
+ color:#f4d7a9!important;text-shadow:0 1px 12px #b37a3b2b;
+}
+html[data-dp-love-war] body main :is(#dpContinueHome,#dpDiscoveryRows,#extraRails,section[id^="dp-genre-"],.dp-home-railwrap) > :is(h2,h3):not(.lw-heading)::before,
+html[data-dp-love-war] body main :is(#catalogHeading,.rail-title,.rail-heading,.stream-heading)::before{
+ content:"";position:absolute;inset-inline-start:-4px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#e1b872;box-shadow:0 0 8px #cf9e5c77;pointer-events:none;
+}
+html[data-dp-love-war] body main :is(#dp-genre-romance,#dp-genre-action) :is(h2,h3){color:#ffdfa7!important}
+html[data-dp-love-war] body main :is(#dp-genre-romance,#dp-genre-action) :is(h2,h3)::after{content:"";display:inline-block;vertical-align:middle;width:27px;height:1px;margin-inline-start:9px;background:linear-gradient(90deg,#c79b68,transparent);pointer-events:none}
+html[data-dp-love-war] body main :is(.streamrail,.rankrail,.rail){border-top-color:#c3945e27!important}
+html[data-dp-love-war] body main :is(.streamcard,.rankcard,.poster-card) img{transition:filter .18s ease}
+html[data-dp-love-war] body main :is(.streamcard,.rankcard,.poster-card):is(:hover,:focus-visible) img{filter:brightness(1.06)}
+html[data-dp-love-war] header :is(.dpmark,.dp-lw-emblem){position:relative;isolation:isolate;overflow:hidden}
+html[data-dp-love-war] header :is(.dpmark,.dp-lw-emblem)::before{content:"";position:absolute;inset:-20%;z-index:3;pointer-events:none;background:linear-gradient(110deg,transparent 39%,#ffe5a700 43%,#fff1c58c 48%,#fff1b850 52%,transparent 60%);transform:translateX(-125%);opacity:0;animation:lw-emblem-glint 1.4s ease .3s 1 both}
+html[data-dp-love-war] header :is(.dpmark,.dp-lw-emblem):hover::before{animation:lw-emblem-glint-hover 1.05s ease both}
+@keyframes lw-emblem-glint{0%{opacity:0;transform:translateX(-125%)}15%{opacity:.9}80%{opacity:.85}100%{opacity:0;transform:translateX(125%)}}
+@keyframes lw-emblem-glint-hover{0%{opacity:0;transform:translateX(-125%)}15%{opacity:.9}80%{opacity:.85}100%{opacity:0;transform:translateX(125%)}}
+html[data-dp-love-war]::view-transition-group(root){animation-duration:230ms!important;animation-timing-function:cubic-bezier(.2,.75,.25,1)!important}
+html[data-dp-love-war]::view-transition-old(root){animation:lw-tab-old 165ms ease both!important}
+html[data-dp-love-war]::view-transition-new(root){animation:lw-tab-new 230ms cubic-bezier(.22,.75,.25,1) both!important;mix-blend-mode:normal!important}
+@keyframes lw-tab-old{to{opacity:0;transform:translateY(-3px)}}
+@keyframes lw-tab-new{from{opacity:.28;transform:translateY(5px)}to{opacity:1;transform:none}}
+#dpLwIntro .lw-reveal-petals{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+#dpLwIntro .lw-reveal-petals i{position:absolute;left:50%;top:52%;width:var(--size);height:calc(var(--size)*.75);border-radius:65% 14% 70% 30%;background:linear-gradient(135deg,#e9928b,#9d2447 65%,#600d29);opacity:0;animation:lw-reveal-petal 1.24s cubic-bezier(.1,.55,.28,1) var(--delay) both}
+#dpLwIntro .lw-reveal-petals i.lw-gold{height:3px;width:3px;border-radius:50%;background:#ffe0a4;box-shadow:0 0 6px #ebbd72}
+@keyframes lw-reveal-petal{0%{opacity:0;transform:translate3d(0,0,0) rotate(0) scale(.4)}14%{opacity:.8}72%{opacity:.6}100%{opacity:0;transform:translate3d(var(--dx),var(--dy),0) rotate(var(--spin)) scale(.75)}}
+@media(max-width:750px){html[data-dp-love-war] body main :is(#dpContinueHome,#dpDiscoveryRows,#extraRails,section[id^="dp-genre-"],.dp-home-railwrap) > :is(h2,h3):not(.lw-heading),html[data-dp-love-war] body main :is(#catalogHeading,.rail-title,.rail-heading,.stream-heading){padding-inline-start:10px!important}#dpLwIntro .lw-reveal-petals i:nth-child(n+11){display:none}}
+@media(prefers-reduced-motion:reduce){html[data-dp-love-war] header :is(.dpmark,.dp-lw-emblem)::before,#dpLwIntro .lw-reveal-petals i{animation:none!important;display:none!important}html[data-dp-love-war]::view-transition-group(root),html[data-dp-love-war]::view-transition-old(root),html[data-dp-love-war]::view-transition-new(root){animation:none!important}html[data-dp-love-war] body main :is(.streamcard,.rankcard,.poster-card) img{transition:none!important}}
 </style>
 <script id="dp-love-war-script">(()=>{
 'use strict';
@@ -159,7 +194,9 @@ function start(){
   if(reduce.matches||document.hidden||location.pathname==='/title'||document.getElementById('dpLwIntro'))return;
   const modal=document.createElement('dialog');if(typeof modal.showModal!=='function')return;
   modal.id='dpLwIntro';modal.setAttribute('aria-label','Love & War event reveal');modal.innerHTML='<div class="lw-intro-scene" aria-hidden="true"></div><div class="lw-intro-copy"><small>Dekhopur presents</small><strong>Love <i>&amp;</i><br>War</strong><small>2 January 2027</small></div><div class="lw-curtain left" aria-hidden="true"></div><div class="lw-curtain right" aria-hidden="true"></div><button type="button" autofocus>Skip reveal</button>';
-  document.body.append(modal);
+  const burst=document.createElement('div');burst.className='lw-reveal-petals';burst.setAttribute('aria-hidden','true');
+  for(let i=0;i<16;i++){const p=document.createElement('i'),angle=(i*137.508)*Math.PI/180;const dx=Math.cos(angle)*(26+(i%4)*12),dy=Math.sin(angle)*(24+(i%5)*8);p.className=i%3===0?'lw-gold':'';p.style.setProperty('--size',String(10+i%5*3)+'px');p.style.setProperty('--dx',dx.toFixed(2)+'vw');p.style.setProperty('--dy',dy.toFixed(2)+'vh');p.style.setProperty('--spin',String(90+i*31)+'deg');p.style.setProperty('--delay',String(.7+i%5*.09)+'s');burst.append(p)}
+  modal.append(burst);document.body.append(modal);
   let timer;
   const prior=document.activeElement;
   function close(){clearTimeout(timer);if(modal.open)modal.close();modal.remove();if(prior?.isConnected)prior.focus({preventScroll:true})}
