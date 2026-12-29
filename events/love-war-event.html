@@ -1,41 +1,69 @@
 <style id="dp-love-war-css">
-#dpLwBar,#dpLwBanner,#dpLwBar *,#dpLwBanner *{box-sizing:border-box}
-#dpLwBar{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:8px clamp(12px,3vw,40px);width:100%;background:#100d0d;border-bottom:1px solid #36201d;color:#efd4ad;font:600 12px system-ui,sans-serif}
-#dpLwToggle{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:9px 16px;border-radius:7px;border:1px solid #a57e45;background:#251018;color:#efd4ad;cursor:pointer;letter-spacing:.035em;font:700 13px system-ui,sans-serif;transition:background .2s,color .2s}
-#dpLwToggle[aria-pressed=true]{background:#dfbc7d;color:#290c11;border-color:#f5d7a1}
-#dpLwToggle:focus-visible,#dpLwBanner a:focus-visible{outline:3px solid #ffe5ad;outline-offset:3px}
-#dpLwBanner[hidden],#dpLwBar[hidden]{display:none!important}
-#dpLwBanner{position:relative;isolation:isolate;width:var(--dp-lw-vw,100%);max-width:none!important;margin-inline:calc((100% - var(--dp-lw-vw,100%))/2);min-height:clamp(300px,33vw,490px);display:grid;align-items:center;overflow:hidden;background:radial-gradient(ellipse at 80% 42%,#b14237 0,#641421 28%,#260b12 56%,#10090a 84%);border-block:1px solid #ae81475e;container-type:inline-size;color:#f9e2b9}
-#dpLwBanner .lw-silk{position:absolute;inset:0;z-index:-2;background:repeating-linear-gradient(115deg,transparent 0,#450c1611 10%,#e7745222 15%,#14070a50 21%,transparent 28%),linear-gradient(90deg,#10090b 4%,#1c0b10c9 43%,transparent 80%);pointer-events:none}
-#dpLwBanner .lw-arch{position:absolute;z-index:-1;width:min(48%,640px);height:126%;right:5%;top:9%;border:1px solid #e6b77a78;border-radius:50% 50% 5% 5%;background:radial-gradient(ellipse at 50% 20%,#fcce8e59,#8e252160 32%,#1c090d10 70%);box-shadow:inset 0 0 0 8px #e6b77a12,inset 0 0 0 10px #e6b77a45,0 0 55px #e6582422;pointer-events:none}
-#dpLwBanner .lw-arch:before{content:"";position:absolute;inset:5% 7% 0;border:1px solid #eac48270;border-radius:50% 50% 0 0}
-#dpLwBanner .lw-arch:after{content:"";position:absolute;top:9%;left:50%;width:28%;aspect-ratio:1;transform:translateX(-50%);border:1px solid #ffdb9b9c;border-radius:50%;box-shadow:0 0 70px #ffc97755,inset 0 0 60px #f4a36035;background:radial-gradient(circle,#f8c48a80,transparent 70%)}
-#dpLwBanner .lw-visual{position:absolute;z-index:-1;right:0;bottom:0;width:60%;height:90%;background:linear-gradient(0deg,#11080c 0%,transparent 35%),radial-gradient(ellipse at 68% 100%,#c02c3d33,transparent 65%);pointer-events:none}
-#dpLwBanner .lw-rose{position:absolute;right:16%;bottom:10%;width:clamp(100px,24vw,320px);aspect-ratio:1;transform:rotate(-18deg);opacity:.76;filter:drop-shadow(0 14px 24px #10040988)}
-#dpLwBanner .lw-rose i{position:absolute;left:25%;top:10%;width:50%;height:66%;border-radius:63% 35% 62% 45%;transform-origin:50% 73%;transform:rotate(var(--rot)) scale(var(--scale));background:radial-gradient(ellipse at 35% 12%,#e38a7e,#a92c43 29%,#510e21 78%);border:1px solid #f1a68a35}
-#dpLwBanner .lw-copy{position:relative;z-index:2;padding:clamp(24px,5vw,76px);max-width:min(760px,73%);text-shadow:0 2px 22px #10080a;font-family:Georgia,'Times New Roman',serif}
-#dpLwBanner .lw-kicker{font:700 11px system-ui,sans-serif;letter-spacing:.27em;color:#e5ba83;text-transform:uppercase}
-#dpLwBanner .lw-heading{margin:16px 0 9px!important;padding:0!important;min-height:0!important;background:none!important;color:#ffe3af!important;font:400 clamp(48px,8vw,112px)/.88 Georgia,'Times New Roman',serif!important;letter-spacing:-.065em!important;text-transform:none;text-shadow:0 2px 0 #9c683d,0 8px 22px #14060a}
-#dpLwBanner .lw-heading span{font-style:italic;font-weight:400;font-size:.73em;color:#d7a96b}
-#dpLwBanner .lw-line{width:min(280px,90%);height:1px;background:linear-gradient(90deg,#ddb979,#ddb97900);margin:19px 0 14px}
-#dpLwBanner .lw-sub{margin:0 0 20px;color:#f3ceb1;font:500 13px/1.5 system-ui,sans-serif;letter-spacing:.03em}
-#dpLwBanner .lw-link{display:inline-flex;align-items:center;gap:7px;background:#dfbc7d;color:#2a1014;border:1px solid #f1d9a5;border-radius:5px;padding:12px 18px;font:700 13px system-ui,sans-serif;text-decoration:none;min-height:44px}
-#dpLwBanner .lw-link:hover{background:#f9d99c}
+:root{--lw-art:url('/__dp-love-war/v2/palace.webp');--lw-gold:#e6bf7e;--lw-wine:#8b1634;--lw-black:#10070b}
+html[data-dp-love-war]{--accent:#d8af6d!important;--red:#ae2245!important;--bg:#12080c!important;--panel:#241016!important;color-scheme:dark}
+html[data-dp-love-war] body{background:linear-gradient(180deg,#10070bd1,#16090dd9 44%,#10070bf7),var(--lw-art) center top/cover fixed no-repeat!important;color:#f9ead8}
+html[data-dp-love-war] :is(header,.dock,.sidebar,header.top){background:linear-gradient(110deg,#1a0b11,#39121d 57%,#1b0b11)!important;border-color:#b4854947!important}
+html[data-dp-love-war] header{box-shadow:0 2px 0 #aa784431,0 8px 26px #10030750!important}
+html[data-dp-love-war] .dp-lw-branded{color:#f2d5a2!important;font-family:Georgia,'Times New Roman',serif!important;text-shadow:0 1px 7px #db9d6452;letter-spacing:-.035em}
+html[data-dp-love-war] .dp-lw-branded span:last-child{color:#f3d39c!important}
+html[data-dp-love-war] .dp-lw-branded svg path[fill]{fill:#e9c585!important}
+html[data-dp-love-war] .dp-lw-branded .dpmark{border:1px solid #b98a4966;border-radius:50%;padding:3px;box-shadow:0 0 12px #ad743336}
+html[data-dp-love-war] :is(header a:hover,.dock a:hover,.sidebar a:hover,header a[aria-current=page],.dock a[aria-current=page]){color:#f0cb8c!important}
+html[data-dp-love-war] main h2,html[data-dp-love-war] main h3{color:#f2d5ac!important}
+html[data-dp-love-war] :is(main h2,main h3) a{color:#d6ae75!important}
+html[data-dp-love-war] :is(.streamrail,.rankrail,.rail){border-top:1px solid #bb875526;padding-top:8px}
+html[data-dp-love-war] :is(.streamcard,.rankcard,.poster-card){transition:box-shadow .22s ease,outline-color .22s ease}
+html[data-dp-love-war] :is(.streamcard,.rankcard,.poster-card):is(:hover,:focus-visible){outline:1px solid #bd935f;outline-offset:2px;box-shadow:0 8px 24px #460c2077}
+html[data-dp-love-war] :is(#heroPlay,.primary){background:linear-gradient(120deg,#a82445,#711129)!important;color:#fff4e2!important;border-color:#c9936255!important}
+html[data-dp-love-war] .chips a{background:#251016!important;border-color:#a7774b42!important;color:#ecd4b2!important}
+html[data-dp-love-war] .chips a:hover{background:#70152d!important}
+html[data-dp-love-war] :is(main input:not([type=range]),main select){border-color:#93663b66!important;background-color:#251117!important;color:#f4e1c7!important}
+html[data-dp-love-war] #hero{border-bottom:1px solid #a97a4e55!important}
+#dpLwBar,#dpLwBanner,#dpLwRibbon,#dpLwIntro,#dpLwBar *,#dpLwBanner *,#dpLwRibbon *,#dpLwIntro *{box-sizing:border-box}
+#dpLwBar[hidden],#dpLwBanner[hidden],#dpLwRibbon[hidden]{display:none!important}
+#dpLwBar{display:flex;align-items:center;justify-content:center;width:100%;padding:6px 12px;background:linear-gradient(90deg,#180b10,#2b1119,#180b10);border-bottom:1px solid #ad79433f}
+#dpLwToggle{appearance:none;position:relative;isolation:isolate;display:inline-flex!important;flex:none;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid #a87549;border-radius:5px;background:#251018;color:#e7c694;cursor:pointer;white-space:nowrap;font:700 12px/1.1 system-ui,sans-serif;letter-spacing:.025em;transition:background .18s,color .18s,box-shadow .18s}
+#dpLwToggle .lw-diamond{font:400 15px Georgia,serif;color:#e8c382}
+#dpLwToggle[aria-pressed=true]{background:linear-gradient(130deg,#5d142a,#971d3b 48%,#5d1328);color:#ffe4ad;box-shadow:inset 0 0 0 2px #b8874b22,0 0 12px #971d3b33}
+#dpLwToggle:focus-visible,#dpLwBanner a:focus-visible,#dpLwIntro button:focus-visible{outline:3px solid #ffe5ad;outline-offset:3px}
+#dpLwBanner{position:relative;isolation:isolate;width:var(--dp-lw-vw,100%);max-width:none!important;margin-inline:calc((100% - var(--dp-lw-vw,100%))/2);min-height:clamp(385px,42vw,610px);display:grid;align-items:center;overflow:hidden;background:#18090c var(--lw-art) center 53%/cover no-repeat;border-block:1px solid #a4774877;color:#f9e2b9}
+#dpLwBanner:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#10060be8 0%,#10060b9c 25%,transparent 62%),linear-gradient(0deg,#11070bd9,transparent 32%)}
+#dpLwBanner:after{content:"";position:absolute;inset:12px;border:1px solid #d3a7744c;pointer-events:none;z-index:1}
+#dpLwBanner .lw-copy{position:relative;z-index:2;padding:clamp(25px,6vw,96px);max-width:min(780px,76%);font-family:Georgia,'Times New Roman',serif;text-shadow:0 2px 22px #12060a}
+#dpLwBanner .lw-kicker{display:flex;align-items:center;gap:12px;font:700 11px/1.4 system-ui,sans-serif;letter-spacing:.27em;color:#f1ca91;text-transform:uppercase}
+#dpLwBanner .lw-kicker:before{content:"";height:1px;width:31px;background:#d9b477}
+#dpLwBanner .lw-heading{margin:20px 0 12px!important;padding:0!important;min-height:0!important;background:none!important;color:#ffe3ae!important;font:400 clamp(58px,8.1vw,125px)/.85 Georgia,'Times New Roman',serif!important;letter-spacing:-.065em!important;text-transform:none;text-shadow:0 1px 0 #fbedc0,0 3px 0 #93623e,0 13px 29px #14060a}
+#dpLwBanner .lw-heading span{font-style:italic;font-weight:400;font-size:.71em;color:#e2b875}
+#dpLwBanner .lw-line{display:flex;align-items:center;gap:10px;width:min(250px,90%);color:#d7ac6b;margin:26px 0 14px;font-size:13px;line-height:1}
+#dpLwBanner .lw-line:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#dfb677,#dfb67700)}
+#dpLwBanner .lw-sub{margin:0 0 24px;color:#efd0aa;font:600 12px/1.5 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+#dpLwBanner .lw-link{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(130deg,#e6c18c,#c6985c);color:#2c1015;border:1px solid #f3d6a6;border-radius:4px;padding:12px 20px;font:800 13px system-ui,sans-serif;text-decoration:none;min-height:44px}
+#dpLwBanner .lw-link:hover{background:#f3d5a1}
+#dpLwRibbon{width:var(--dp-lw-vw,100%);max-width:none!important;margin-inline:calc((100% - var(--dp-lw-vw,100%))/2);padding:20px clamp(18px,5vw,72px);min-height:94px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(90deg,#1c0a11ed,#38101b9e 50%,#1d080b48),var(--lw-art) center 44%/cover no-repeat;border-block:1px solid #bd8b584b;color:#f2d5a2}
+#dpLwRibbon strong{font:400 clamp(25px,4vw,40px)/1 Georgia,serif;text-shadow:0 2px 12px #100507}
+#dpLwRibbon small{font:700 10px/1.4 system-ui,sans-serif;letter-spacing:.18em;color:#e6bd83;text-transform:uppercase;text-align:right}
 #dpLwBanner .lw-particles{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
-#dpLwBanner .lw-particle{position:absolute;left:var(--x);top:-20px;width:var(--w);height:var(--w);border-radius:65% 16% 68% 25%;background:linear-gradient(140deg,#e08589,#ad2645 70%);opacity:0;animation:lw-fall var(--duration) linear var(--delay) infinite}
-#dpLwBanner .lw-particle.gold{width:3px;height:3px;border-radius:50%;background:#f5c876;box-shadow:0 0 6px #e9aa3b;animation-name:lw-gold}
-@keyframes lw-fall{0%{opacity:0;transform:translate3d(0,-20px,0) rotate(0)}14%{opacity:.65}82%{opacity:.48}100%{opacity:0;transform:translate3d(80px,calc(clamp(300px,33vw,490px) + 30px),0) rotate(230deg)}}
-@keyframes lw-gold{0%{opacity:0;transform:translate3d(0,400px,0)}20%{opacity:.75}80%{opacity:.65}100%{opacity:0;transform:translate3d(-35px,-10px,0)}}
+#dpLwBanner .lw-particle{position:absolute;left:var(--x);top:-24px;width:var(--w);height:calc(var(--w) * .8);border-radius:65% 16% 68% 25%;background:linear-gradient(140deg,#e59393,#9e193b 70%);opacity:0;animation:lw-fall var(--duration) linear var(--delay) infinite}
+#dpLwBanner .lw-particle.gold{width:3px;height:3px;border-radius:50%;background:#f5c876;box-shadow:0 0 5px #e9aa3b;animation-name:lw-gold}
+@keyframes lw-fall{0%{opacity:0;transform:translate3d(0,-20px,0) rotate(0)}14%{opacity:.73}82%{opacity:.52}100%{opacity:0;transform:translate3d(85px,calc(clamp(430px,42vw,610px) + 36px),0) rotate(250deg)}}
+@keyframes lw-gold{0%{opacity:0;transform:translate3d(0,540px,0)}20%{opacity:.75}80%{opacity:.65}100%{opacity:0;transform:translate3d(-35px,-10px,0)}}
 #dpLwBanner[data-paused] .lw-particle{animation-play-state:paused}
-html[data-dp-love-war]{--accent:#d6ab68!important;--red:#b5263b!important;--bg:#100b0d!important;--panel:#211216!important}
-html[data-dp-love-war] body{background:#100b0d!important;color-scheme:dark}
-html[data-dp-love-war] :is(header,.dock,.sidebar){background-color:#190e12!important;border-color:#684041!important}
-html[data-dp-love-war] :is(.dpbrand,.brand,.dp-home-link) span:last-child{color:#e9c68d!important}
-html[data-dp-love-war] :is(.streamcard,.rankcard,.poster-card):focus-visible{outline:2px solid #e8bd7a;outline-offset:2px}
-html[data-dp-love-war] :is(#heroPlay,.primary){background:#b52238!important;color:white!important}
-html[data-dp-love-war] main h2,html[data-dp-love-war] main h3{color:#f0d6a7!important}
-@media(max-width:650px){#dpLwBar{justify-content:center;padding:6px 12px}#dpLwToggle{width:auto;min-height:42px}#dpLwBanner{min-height:360px;align-items:end}#dpLwBanner .lw-copy{max-width:100%;width:100%;padding:24px 20px 29px}#dpLwBanner .lw-heading{font-size:clamp(52px,13vw,74px)!important}#dpLwBanner .lw-arch{width:68%;right:-11%;top:-5%;height:100%;opacity:.8}#dpLwBanner .lw-visual{width:85%;height:100%;right:-16%;opacity:.84}#dpLwBanner .lw-rose{width:48vw;right:8%;bottom:34%}#dpLwBanner .lw-silk{background:linear-gradient(0deg,#10090bf2 2%,#200b1380 55%,transparent 100%)}#dpLwBanner .lw-particle:nth-child(n+11){display:none}}
-@media(prefers-reduced-motion:reduce){#dpLwBanner .lw-particle{display:none!important}#dpLwToggle{transition:none}}
+#dpLwIntro{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;overflow:hidden;background:#100608;color:#f5d393;isolation:isolate;z-index:2147483646}
+#dpLwIntro::backdrop{background:#100608}
+#dpLwIntro .lw-intro-scene{position:absolute;inset:0;background:linear-gradient(0deg,#14070ab5,#17080c3b),var(--lw-art) center/cover no-repeat;animation:lw-scene-reveal 2.55s ease both}
+#dpLwIntro .lw-curtain{position:absolute;top:0;bottom:0;width:53%;z-index:2;background:repeating-linear-gradient(90deg,#200509,#5d0a21 11%,#210408 18%,#7d1530 23%,#350716 31%);box-shadow:inset 0 0 30px #000b,0 0 28px #1c040a;will-change:transform}
+#dpLwIntro .lw-curtain.left{left:0;border-right:2px solid #d5a669;animation:lw-left 1.55s cubic-bezier(.65,.05,.2,1) .12s both}
+#dpLwIntro .lw-curtain.right{right:0;border-left:2px solid #d5a669;animation:lw-right 1.55s cubic-bezier(.65,.05,.2,1) .12s both}
+#dpLwIntro .lw-intro-copy{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;z-index:1;padding:25px;text-shadow:0 7px 28px #000;animation:lw-title-reveal 1.45s ease .55s both}
+#dpLwIntro .lw-intro-copy small{font:700 11px system-ui,sans-serif;letter-spacing:.31em;text-transform:uppercase}
+#dpLwIntro .lw-intro-copy strong{display:block;font:400 clamp(69px,13vw,170px)/.85 Georgia,serif;letter-spacing:-.06em;color:#ffe2a5;margin:12px 0 20px}
+#dpLwIntro .lw-intro-copy strong i{font-size:.7em;color:#d9aa6e}
+#dpLwIntro button{position:absolute;right:clamp(12px,3vw,38px);bottom:max(22px,env(safe-area-inset-bottom));z-index:4;min-height:44px;padding:10px 18px;background:#211018e8;border:1px solid #c39860;color:#ffe0a7;border-radius:5px;font:700 13px system-ui,sans-serif;cursor:pointer}
+@keyframes lw-left{to{transform:translateX(-110%)}}@keyframes lw-right{to{transform:translateX(110%)}}
+@keyframes lw-scene-reveal{from{opacity:.35;transform:scale(1.07)}to{opacity:1;transform:scale(1)}}
+@keyframes lw-title-reveal{from{opacity:0;transform:translateY(20px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:750px){:root{--lw-art:url('/__dp-love-war/v2/palace-small.webp')}html[data-dp-love-war] body{background:linear-gradient(180deg,#10070baf,#16090de0 650px,#10070b),var(--lw-art) center top/auto 730px no-repeat!important}#dpLwBar #dpLwToggle{min-height:42px}#dpLwBanner{min-height:440px;align-items:end;background-position:67% center}#dpLwBanner:before{background:linear-gradient(0deg,#10060bf5 0%,#10060bd0 32%,#10060b45 68%,#10060b25),linear-gradient(90deg,#10060b74,transparent 82%)}#dpLwBanner:after{inset:8px}#dpLwBanner .lw-copy{max-width:100%;width:100%;padding:27px 24px 32px}#dpLwBanner .lw-heading{font-size:clamp(60px,15vw,86px)!important}#dpLwBanner .lw-particle:nth-child(n+12){display:none}#dpLwBanner .lw-kicker{font-size:10px;letter-spacing:.16em}#dpLwRibbon{min-height:78px}}
+@media(prefers-reduced-motion:reduce){#dpLwBanner .lw-particle{display:none!important}#dpLwToggle,html[data-dp-love-war] :is(.streamcard,.rankcard,.poster-card){transition:none!important}#dpLwIntro *{animation:none!important}}
 </style>
 <script id="dp-love-war-script">(()=>{
 'use strict';
@@ -46,30 +74,44 @@ root.setAttribute('data-dp-love-war-mounted','');
 function start(){
  const header=document.querySelector('header'),main=document.querySelector('main'),anchor=header||main;
  if(!anchor)return;
+ const brand=header?.querySelector('.dp-home-link, a.brand, a[href="/"]');brand?.classList.add('dp-lw-branded');
  const bar=document.createElement('div');bar.id='dpLwBar';
- const toggle=document.createElement('button');toggle.id='dpLwToggle';toggle.type='button';toggle.setAttribute('aria-pressed','false');toggle.textContent='Love & War mode';
- bar.append(toggle);
+ const toggle=document.createElement('button');toggle.id='dpLwToggle';toggle.type='button';toggle.setAttribute('aria-pressed','false');
+ const icon=document.createElement('span');icon.className='lw-diamond';icon.setAttribute('aria-hidden','true');icon.textContent='✦';const label=document.createElement('span');label.textContent='Love & War';toggle.append(icon,label);bar.append(toggle);
  if(header)header.after(bar);else main.before(bar);
  const banner=document.createElement('section');banner.id='dpLwBanner';banner.setAttribute('aria-label','Love & War event');banner.hidden=true;
- banner.innerHTML='<div class="lw-silk" aria-hidden="true"></div><div class="lw-arch" aria-hidden="true"></div><div class="lw-visual" aria-hidden="true"><div class="lw-rose"></div></div><div class="lw-particles" aria-hidden="true"></div><div class="lw-copy"><div class="lw-kicker">Dekhopur · Special event</div><h2 class="lw-heading">Love <span>&amp;</span><br>War</h2><div class="lw-line" aria-hidden="true"></div><p class="lw-sub">Event begins 2 January 2027</p><a class="lw-link" href="/browse">Explore catalogue <span aria-hidden="true">→</span></a></div>';
+ banner.innerHTML='<div class="lw-particles" aria-hidden="true"></div><div class="lw-copy"><div class="lw-kicker">Dekhopur cinematic event</div><h2 class="lw-heading">Love <span>&amp;</span><br>War</h2><div class="lw-line" aria-hidden="true">✦</div><p class="lw-sub">2 January 2027</p><a class="lw-link" href="/browse">Explore catalogue <span aria-hidden="true">→</span></a></div>';
  bar.after(banner);
- function fitBanner(){banner.style.setProperty('--dp-lw-vw',document.documentElement.clientWidth+'px')}
- fitBanner();window.addEventListener('resize',fitBanner,{passive:true});
- if(Date.now()>=Date.parse('2027-01-02T00:00:00+05:30'))banner.querySelector('.lw-sub').textContent='Limited-time event · 2 January 2027';
- const rose=banner.querySelector('.lw-rose');
- for(let i=0;i<10;i++){const p=document.createElement('i');p.style.setProperty('--rot',String(i*137.5)+'deg');p.style.setProperty('--scale',String(1-i*.067));rose.append(p)}
+ const ribbon=document.createElement('section');ribbon.id='dpLwRibbon';ribbon.setAttribute('aria-label','Love & War event');ribbon.hidden=true;ribbon.innerHTML='<strong>Love &amp; War</strong><small>Special event<br>2 January 2027</small>';banner.after(ribbon);
+ const mq=matchMedia('(max-width:750px)');
+ function fit(){const w=root.clientWidth;for(const el of [banner,ribbon])el.style.setProperty('--dp-lw-vw',w+'px');if(header&&!mq.matches){header.append(toggle);bar.hidden=true}else{bar.append(toggle);bar.hidden=false}}
+ fit();window.addEventListener('resize',fit,{passive:true});
  const particles=banner.querySelector('.lw-particles');
- for(let i=0;i<18;i++){const p=document.createElement('i');p.className='lw-particle'+(i%3===0?' gold':'');p.style.setProperty('--x',String((i*37+9)%100)+'%');p.style.setProperty('--w',String(7+i%7)+'px');p.style.setProperty('--duration',String(8+i%6)+'s');p.style.setProperty('--delay',String(-i*.83)+'s');particles.append(p)}
+ for(let i=0;i<22;i++){const p=document.createElement('i');p.className='lw-particle'+(i%3===0?' gold':'');p.style.setProperty('--x',String((i*37+9)%100)+'%');p.style.setProperty('--w',String(7+i%7)+'px');p.style.setProperty('--duration',String(8+i%6)+'s');p.style.setProperty('--delay',String(-i*.83)+'s');particles.append(p)}
  let active=true,visible=true;
  try{active=localStorage.getItem(key)!=='off'}catch{}
+ const reduce=matchMedia('(prefers-reduced-motion:reduce)');
  function pause(){banner.toggleAttribute('data-paused',document.hidden||!visible||!active)}
- function apply(on){active=on;root.toggleAttribute('data-dp-love-war',on);toggle.setAttribute('aria-pressed',String(on));toggle.textContent=on?'Love & War: On':'Love & War: Off';banner.hidden=!on||location.pathname!=='/';pause()}
- toggle.addEventListener('click',()=>{apply(!active);try{localStorage.setItem(key,active?'on':'off')}catch{}});
+ function apply(on){active=on;root.toggleAttribute('data-dp-love-war',on);toggle.setAttribute('aria-pressed',String(on));toggle.title=on?'Turn Love & War off':'Turn Love & War on';label.textContent=on?'Love & War: On':'Love & War: Off';banner.hidden=!on||location.pathname!=='/';ribbon.hidden=!on||!['/browse','/continue','/my-list'].includes(location.pathname);pause()}
+ function reveal(){
+  if(reduce.matches||document.hidden||location.pathname==='/title'||document.getElementById('dpLwIntro'))return;
+  const modal=document.createElement('dialog');if(typeof modal.showModal!=='function')return;
+  modal.id='dpLwIntro';modal.setAttribute('aria-label','Love & War event reveal');modal.innerHTML='<div class="lw-intro-scene" aria-hidden="true"></div><div class="lw-intro-copy"><small>Dekhopur presents</small><strong>Love <i>&amp;</i><br>War</strong><small>2 January 2027</small></div><div class="lw-curtain left" aria-hidden="true"></div><div class="lw-curtain right" aria-hidden="true"></div><button type="button" autofocus>Skip reveal</button>';
+  document.body.append(modal);
+  let timer;
+  const prior=document.activeElement;
+  function close(){clearTimeout(timer);if(modal.open)modal.close();modal.remove();if(prior?.isConnected)prior.focus({preventScroll:true})}
+  modal.querySelector('button').addEventListener('click',close);
+  modal.addEventListener('cancel',e=>{e.preventDefault();close()});
+  try{modal.showModal();timer=setTimeout(close,2850)}catch{close()}
+ }
+ toggle.addEventListener('click',()=>{apply(!active);try{localStorage.setItem(key,active?'on':'off')}catch{}if(active)reveal()});
  window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue!=='off')});
  document.addEventListener('visibilitychange',pause);
  if('IntersectionObserver' in window)new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;pause()},{threshold:0}).observe(banner);
  window.addEventListener('popstate',()=>apply(active));window.addEventListener('pageshow',()=>apply(active));
  apply(active);
+ if(active&&location.pathname==='/'&&!reduce.matches){try{if(!sessionStorage.getItem('dp-love-war-intro-v2')){sessionStorage.setItem('dp-love-war-intro-v2','1');reveal()}}catch{}}
 }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();</script>
