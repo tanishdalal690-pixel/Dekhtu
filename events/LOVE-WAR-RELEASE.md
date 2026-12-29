@@ -1,6 +1,6 @@
-# Love & War — cinematic takeover v3
+# Love & War — cinematic takeover v4
 
-Replica only: `dekhopur-staging`. Current staging version `e54ba7d5-d086-4891-b80c-cb847a0e40b6`. Rollback to previous event preview: `a1254733-32af-4730-9445-d9fda7533cbb`. Production version remained `0d4cdc01-32ac-4359-8f86-7210077dfba3`.
+Replica only: `dekhopur-staging`. Current staging version `bfb14886-5a53-47af-9f9f-42e1741db277`. Rollback to previous event preview: `a1254733-32af-4730-9445-d9fda7533cbb`. Production version remained `0d4cdc01-32ac-4359-8f86-7210077dfba3`.
 
 Source: `love-war-event.html` plus `love-war-art.json` (original generated palace artwork; desktop WebP ~89 KiB, mobile ~38 KiB). Serve those base64 WebP bytes at `/__dp-love-war/v2/palace.webp` and `/__dp-love-war/v2/palace-small.webp` through an early GET/HEAD Worker route before authentication/database handlers, immutable cache, `image/webp` content type. No D1, KV or external services are needed for event effects or preference storage.
 
@@ -13,3 +13,7 @@ Verified desktop public landing at 1348px and mobile public landing within 390px
 - Obtain explicit approval for production launch; there is no scheduled production deployment.
 - Download current production Worker (do not promote the entire staging Worker). Replace only its active seasonal markup injection with `love-war-event.html`; add the early asset handler above. Keep existing authentication, catalogue and player behavior, bindings, storage and deployment configuration unchanged.
 - Verify authorized signed-in home/browse/continue/title, desktop/mobile navigation, toggle, reduced motion, playback route exclusions, production version and rollback. Do not add D1 queries. Deploy only after approval.
+
+## V4 enhancements
+
+The standard featured-title carousel is hidden only while the event's home banner is visible. Local countdown targets 00:00 IST on January 21 for the advertised theatrical release date, and 00:00 IST January 2 for the Dekhopur event launch. Countdown pauses on hidden pages and when switched off; no API requests. Cast cards link to the published first-look posters for Ranbir Kapoor, Alia Bhatt and Vicky Kaushal; the film trailer links to the producer's official YouTube upload, with no rehosted images or video. Verified countdown ticking and cast links appearing on the public landing and disappearing when toggled off; signed-in session verification pending.
