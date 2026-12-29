@@ -7,27 +7,42 @@
   const css=document.createElement('style');
   css.id='dp-pc';
   css.textContent=`
-    :root{--dp-red:#ff2448;--dp-x:0px;--dp-y:0px}
-    html{color-scheme:dark;scroll-behavior:smooth}
-    .dp-pc-card{transform:perspective(1000px) rotateX(var(--tilt-y,0deg)) rotateY(var(--tilt-x,0deg)) scale(var(--scale,1));
-      transition:transform 210ms cubic-bezier(.2,.7,.2,1),box-shadow 210ms;transform-origin:center;isolation:isolate}
-    .dp-pc-card:hover{--scale:1.045;box-shadow:0 10px 35px #0009;z-index:2}
-    .dp-pc-card:focus-visible{outline:3px solid var(--dp-red);outline-offset:4px}
-    #dp-pc-rail{position:fixed;left:12px;top:50%;transform:translateY(-50%);width:54px;border:1px solid #ffffff18;border-radius:18px;
-      background:#121219ee;z-index:10000;display:grid;gap:5px;padding:8px;overflow:hidden;transition:width 180ms cubic-bezier(.2,.7,.2,1);box-shadow:0 15px 50px #0008}
-    #dp-pc-rail:hover,#dp-pc-rail:focus-within{width:172px}
-    #dp-pc-rail a{height:42px;display:flex;gap:14px;align-items:center;color:#eee;text-decoration:none;padding:0 8px;border-radius:10px;white-space:nowrap}
-    #dp-pc-rail a:hover,#dp-pc-rail a:focus{background:#c00d32;color:white}
-    #dp-pc-rail span:first-child{font-size:21px;min-width:23px;text-align:center}
-    html.dp-desktop main{margin-left:76px!important;width:calc(100% - 76px)!important;max-width:none!important}
-    #dp-pc-intro{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(ellipse at 48% 55%,#430c18,#0a090d 55%);display:grid;place-items:center;pointer-events:none}
-    #dp-pc-intro strong{font:900 clamp(40px,8vw,110px)/1 system-ui;letter-spacing:-.07em;color:white;text-shadow:0 0 42px #fd244999}
-    #dp-pc-intro em{font-style:normal;color:#ff2448}
-    #dp-pc-intro i{position:absolute;left:50%;top:50%;width:3px;height:3px;background:#ff4262;border-radius:50%;box-shadow:0 0 12px #f33}
-    #hero{transition:background-position 110ms linear}
-    .dp-pc-panel{animation:dp-enter .35s cubic-bezier(.2,.7,.2,1) both}
-    @keyframes dp-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}.dp-pc-panel{animation:none}.dp-pc-card{transform:none!important;transition:none}.dp-pc-card:hover{box-shadow:none}}
+    :root{--dp-pc-accent:var(--accent,#f33c61);--dp-pc-rail-w:186px;--dp-pc-surface:#101015;--dp-pc-border:#ffffff15}
+    html.dp-desktop{color-scheme:dark}
+    html.dp-desktop body{overflow-x:hidden}
+    html.dp-desktop #dp-pc-rail{position:fixed;left:0;top:0;bottom:0;width:var(--dp-pc-rail-w);background:linear-gradient(180deg,#17171df5,#0c0c10fa 85%);border-right:1px solid var(--dp-pc-border);z-index:9999;display:flex;flex-direction:column;gap:4px;padding:24px 12px;overflow-y:auto;overscroll-behavior:contain}
+    #dp-pc-rail .dp-pc-brand{display:flex;align-items:center;gap:10px;padding:0 10px 22px;margin-bottom:10px;border-bottom:1px solid var(--dp-pc-border);font-size:17px;font-weight:850;color:#f5f4f7;letter-spacing:-.055em;white-space:nowrap}
+    #dp-pc-rail .dp-pc-brand-mark{display:grid;place-items:center;background:var(--dp-pc-accent);color:white;border-radius:9px;width:35px;height:35px;font-size:22px;flex:none;box-shadow:0 5px 18px #0005}
+    #dp-pc-rail a{position:relative;flex:none;display:flex;gap:13px;align-items:center;height:48px;color:#b2b0bb;text-decoration:none;padding:0 11px;border-radius:10px;white-space:nowrap;font-weight:650;font-size:14px;transition:background .18s,color .18s}
+    #dp-pc-rail a span:first-child{font-size:20px;min-width:22px;text-align:center;line-height:1}
+    #dp-pc-rail a:hover,#dp-pc-rail a:focus-visible{background:#ffffff12;color:#fff}
+    #dp-pc-rail a[aria-current=page]{background:color-mix(in srgb,var(--dp-pc-accent) 18%,#16161d);color:#fff}
+    #dp-pc-rail a[aria-current=page]:before{content:"";width:3px;position:absolute;left:0;top:10px;bottom:10px;border-radius:4px;background:var(--dp-pc-accent)}
+    #dp-pc-rail .dp-pc-bottom{margin-top:auto;border-top:1px solid var(--dp-pc-border);padding-top:12px}
+    html.dp-desktop main{margin-left:var(--dp-pc-rail-w)!important;width:calc(100% - var(--dp-pc-rail-w))!important;max-width:none!important;box-sizing:border-box}
+    html.dp-desktop header:not(#dp-pc-rail){margin-left:var(--dp-pc-rail-w)!important;width:calc(100% - var(--dp-pc-rail-w))!important;box-sizing:border-box}
+    html.dp-desktop .dock{display:none!important}
+    html.dp-desktop #hero{min-height:clamp(340px,52vh,600px)!important;border-radius:0 0 18px 18px!important;overflow:hidden;position:relative}
+    html.dp-desktop #hero #featured{font-size:clamp(34px,4.3vw,70px)!important;line-height:1.02;letter-spacing:-.05em;text-shadow:0 3px 24px #000b;max-width:70%;margin-bottom:14px!important}
+    html.dp-desktop #hero #featuredDesc{font-size:15px!important;line-height:1.45;max-width:62%}
+    html.dp-desktop #hero #heroPlay{border-radius:10px!important;font-weight:750!important;padding:13px 24px!important;box-shadow:0 8px 26px #0005}
+    html.dp-desktop #dpHomeChips{gap:10px!important;margin-top:18px!important}
+    html.dp-desktop #dpHomeChips a{border-radius:9px!important;padding:9px 17px!important;font-size:13px!important}
+    html.dp-desktop #extraRails h3,html.dp-desktop #dpContinueHome h3,html.dp-desktop .railhead h3{font-size:clamp(21px,2.25vw,29px)!important;letter-spacing:-.04em;margin-top:22px!important}
+    html.dp-desktop .streamrail{gap:15px!important;padding-bottom:18px!important}
+    html.dp-desktop :is(.streamcard,.tile,.rankcard img){border-radius:10px!important}
+    html.dp-desktop .streamcard img,html.dp-desktop .tile img{border-radius:10px!important}
+    .dp-pc-card{transform:perspective(1000px) rotateX(var(--tilt-y,0deg)) rotateY(var(--tilt-x,0deg)) scale(var(--scale,1));transition:transform 200ms cubic-bezier(.2,.7,.2,1),box-shadow 200ms;transform-origin:center;isolation:isolate}
+    .dp-pc-card:hover{--scale:1.035;box-shadow:0 11px 35px #0009;z-index:2}
+    .dp-pc-card:focus-visible{outline:2px solid var(--dp-pc-accent);outline-offset:3px}
+    #dp-pc-intro{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(ellipse at 50% 50%,#3b0b1c,#09090d 54%);display:grid;place-items:center;pointer-events:none}
+    #dp-pc-intro strong{font:900 clamp(40px,8vw,110px)/1 system-ui;letter-spacing:-.075em;color:white;text-shadow:0 0 48px #fd24495c}
+    #dp-pc-intro em{font-style:normal;color:#ff4266}
+    #dp-pc-intro i{position:absolute;left:50%;top:50%;width:3px;height:3px;background:#ff4262;border-radius:50%;box-shadow:0 0 10px #f33}
+    .dp-pc-panel{animation:dp-enter .32s cubic-bezier(.2,.7,.2,1) both}
+    @keyframes dp-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    @media(max-width:1120px){:root{--dp-pc-rail-w:68px}#dp-pc-rail{padding:16px 8px!important}#dp-pc-rail .dp-pc-brand{padding:0 7px 15px}#dp-pc-rail .dp-pc-brand span:last-child,#dp-pc-rail a span:last-child{display:none}#dp-pc-rail a{justify-content:center;padding:0}html.dp-desktop #hero #featured{max-width:85%}}
+    @media(prefers-reduced-motion:reduce){.dp-pc-panel{animation:none}.dp-pc-card{transform:none!important;transition:none}.dp-pc-card:hover{box-shadow:none}#dp-pc-rail a{transition:none}}
   `;
   document.head.append(css);
   const send=s=>window.chrome?.webview?.postMessage(s);
@@ -36,13 +51,17 @@
     if(['F11','F8','F9'].includes(e.key)){e.preventDefault();send(e.key==='F11'?'fullscreen':e.key==='F8'?'couch':'mini')}
     else if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();send('back')}
   },true);
-  const catalogue=!!document.querySelector('main #hero,main #catalog,main .streamcard,main #rows') && !document.querySelector('input[type=password]');
+  const catalogue=!location.pathname.startsWith('/event') && !!document.querySelector('main #hero,main #catalog,main .streamcard,main #rows') && !document.querySelector('input[type=password]');
   if(!couch && catalogue){
     document.documentElement.classList.add('dp-desktop');
     const nav=document.createElement('nav');
     nav.id='dp-pc-rail';nav.setAttribute('aria-label','Desktop navigation');
-    for(const [icon,title,href] of [['⌂','Home','/'],['▦','Browse','/browse'],['◇','Anime','/browse?category=anime'],['⌕','Search','/browse#search'],['◷','Continue','/continue'],['＋','My list','/my-list'],['●','Profiles','/profiles']]){
-      const a=document.createElement('a'),i=document.createElement('span'),label=document.createElement('span');i.textContent=icon;label.textContent=title;a.href=href;a.append(i,label);a.setAttribute('aria-label',title);nav.append(a);
+    const brand=document.createElement('div');brand.className='dp-pc-brand';brand.innerHTML='<span class="dp-pc-brand-mark">D</span><span>Dekhopur</span>';nav.append(brand);
+    const entries=[['⌂','Home','/'],['▦','Browse','/browse'],['◇','Anime','/browse?category=anime'],['⌕','Search','/browse#search'],['◷','Continue','/continue'],['＋','My list','/my-list'],['✦','Events','https://dekhopur.com/event'],['●','Profiles','/profiles']];
+    for(const [icon,title,href] of entries){
+      const a=document.createElement('a'),i=document.createElement('span'),label=document.createElement('span');i.textContent=icon;label.textContent=title;a.href=href;a.append(i,label);a.setAttribute('aria-label',title);a.title=title;
+      const dest=new URL(href,location.origin==='null'?'https://dekhopur.fun':location.origin);if(dest.pathname===location.pathname&&dest.search===location.search&&!dest.hash)a.setAttribute('aria-current','page');
+      if(title==='Profiles')a.classList.add('dp-pc-bottom');nav.append(a);
     }
     document.body.append(nav);
     if(!reduce.matches)document.querySelector('main')?.classList.add('dp-pc-panel');
@@ -53,7 +72,7 @@
     intro.id='dp-pc-intro';intro.setAttribute('aria-hidden','true');intro.innerHTML='<strong>Dekho<em>pur</em></strong>';
     document.body.append(intro);
     intro.querySelector('strong').animate([{opacity:0,transform:'scale(.82)'},{opacity:1,transform:'scale(1.03)'},{opacity:1,transform:'scale(1)'}],{duration:850,fill:'both'});
-    for(let i=0;i<30;i++){const dot=document.createElement('i');intro.append(dot);const angle=Math.PI*2*i/30,dist=100+Math.random()*460;
+    for(let i=0;i<20;i++){const dot=document.createElement('i');intro.append(dot);const angle=Math.PI*2*i/20,dist=100+Math.random()*460;
       dot.animate([{transform:'translate(0,0)',opacity:0},{opacity:.9,offset:.25},{transform:'translate('+Math.cos(angle)*dist+'px,'+Math.sin(angle)*dist+'px)',opacity:0}],{duration:1150,fill:'both'});}
     setTimeout(()=>{const a=intro.animate([{opacity:1},{opacity:0}],{duration:260,fill:'forwards'});a.onfinish=()=>intro.remove();},930);
   }

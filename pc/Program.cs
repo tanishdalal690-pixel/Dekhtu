@@ -10,7 +10,7 @@ namespace Dekhopur;
 sealed class Desktop : Form {
     const string Home="https://dekhopur.fun/";
     readonly WebView2 view=new WebView2 { Dock=DockStyle.Fill, DefaultBackgroundColor=Color.FromArgb(10,10,13) };
-    readonly Panel bar=new Panel {Dock=DockStyle.Top,Height=46,BackColor=Color.FromArgb(16,16,20)};
+    readonly Panel bar=new Panel {Dock=DockStyle.Top,Height=55,BackColor=Color.FromArgb(15,15,21)};
     bool couch, full, mini, videoFullscreen;
     Rectangle previousBounds;
     Size previousMinimum;
@@ -75,15 +75,15 @@ sealed class Desktop : Form {
         view.Focus();
     }
     Button Add(string caption,int width,Action click){
-        var b=new Button{Text=caption,Dock=DockStyle.Left,Width=width,FlatStyle=FlatStyle.Flat,ForeColor=Color.White,Font=new Font("Segoe UI",10),Cursor=Cursors.Hand};
+        var b=new Button{Text=caption,Dock=DockStyle.Left,Width=width,FlatStyle=FlatStyle.Flat,ForeColor=Color.FromArgb(225,225,233),Font=new Font("Segoe UI Semibold",9.5f),Cursor=Cursors.Hand,BackColor=Color.FromArgb(15,15,21)};
         b.FlatAppearance.BorderSize=0;
-        b.FlatAppearance.MouseOverBackColor=Color.FromArgb(52,36,44);
+        b.FlatAppearance.MouseOverBackColor=Color.FromArgb(35,35,46);b.FlatAppearance.MouseDownBackColor=Color.FromArgb(68,23,38);
         b.Click+=(_,_)=>{click();view.Focus();};
         bar.Controls.Add(b);
         return b;
     }
     Desktop(bool test){
-        Text="Dekhopur";BackColor=Color.Black;Size=new Size(1360,820);MinimumSize=new Size(860,540);
+        Text="Dekhopur";BackColor=Color.FromArgb(10,10,14);Size=new Size(1440,900);MinimumSize=new Size(860,540);
         StartPosition=FormStartPosition.CenterScreen;
         KeyPreview=true;
         KeyDown+=(_,e)=>{if(e.KeyCode==Keys.F9){e.Handled=true;Mini();}else if(e.KeyCode==Keys.F11){e.Handled=true;Toggle();}else if(e.KeyCode==Keys.F8){e.Handled=true;Mode();}};
@@ -91,14 +91,14 @@ sealed class Desktop : Form {
         updateTimer.Tick+=async (_,_)=>await updater.Check(this);
         Controls.Add(view);Controls.Add(bar);
         Add("Settings",90,()=>{var menu=new ContextMenuStrip();menu.Items.Add("Check for updates",null,async (_,_)=>await updater.Check(this,true));menu.Items.Add("Discord presence",null,(_,_)=>DiscordSettings());menu.Items.Add("Mini window   F9",null,(_,_)=>Mini());menu.Closed+=(_,_)=>menu.Dispose();menu.Show(bar,new Point(Math.Max(0,bar.Width-220),bar.Height));});
-        Add("Mini   F9",90,Mini);
-        Add("Fullscreen   F11",135,Toggle);
-        Add("Couch mode   F8",150,Mode);
-        Add("Reload",82,()=>Web?.Reload());
-        Add("Forward",88,()=>{if(view.CanGoForward)view.GoForward();});
+        Add("Mini   F9",82,Mini);
+        Add("Fullscreen  F11",126,Toggle);
+        Add("Couch  F8",105,Mode);
+        Add("Reload",75,()=>Web?.Reload());
+        Add("Forward",75,()=>{if(view.CanGoForward)view.GoForward();});
         Add("Back",65,()=>{if(view.CanGoBack)view.GoBack();});
-        var logo=Add("DEKHOPUR",145,()=>Web?.Navigate(Home));
-        logo.ForeColor=Color.FromArgb(255,44,65);logo.Font=new Font("Segoe UI",14,FontStyle.Bold);
+        var logo=Add("▸  DEKHOPUR",164,()=>Web?.Navigate(Home));
+        logo.ForeColor=Color.FromArgb(255,73,99);logo.Font=new Font("Segoe UI",13,FontStyle.Bold);logo.FlatAppearance.MouseOverBackColor=Color.FromArgb(56,19,33);
         Shown+=async (_,_)=>{
           try {
             var path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Dekhopur","Browser");
@@ -123,7 +123,7 @@ sealed class Desktop : Form {
                 if(test){
                     await Web.ExecuteScriptAsync(motion);
                     var result=await Web.ExecuteScriptAsync("!!document.getElementById('dp-pc') && !!document.querySelector('#dp-pc-rail')");
-                    if(result!="true"||!Updater.VersionTag("windows-v1.2.0",out var version)||version<=Updater.Current||Updater.VersionTag("android-v99.0.0",out var nonWindowsVersion)||!DiscordPresence.ValidId("123456789012345678")||DiscordPresence.ValidId("invalid")||Trusted("https://dekhopur.fun.example.org/")||!Trusted(Home))Environment.Exit(1);
+                    if(result!="true"||!Updater.VersionTag("windows-v99.0.0",out var version)||version<=Updater.Current||Updater.VersionTag("android-v99.0.0",out var nonWindowsVersion)||!DiscordPresence.ValidId("123456789012345678")||DiscordPresence.ValidId("invalid")||Trusted("https://dekhopur.fun.example.org/")||!Trusted(Home))Environment.Exit(1);
                     Environment.Exit(0);
                 }
                 if(!e.IsSuccess||!Trusted(Web.Source))return;
