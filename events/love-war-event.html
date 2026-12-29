@@ -151,13 +151,66 @@ html[data-dp-love-war]::view-transition-new(root){animation:lw-tab-new 230ms cub
 @keyframes lw-reveal-petal{0%{opacity:0;transform:translate3d(0,0,0) rotate(0) scale(.4)}14%{opacity:.8}72%{opacity:.6}100%{opacity:0;transform:translate3d(var(--dx),var(--dy),0) rotate(var(--spin)) scale(.75)}}
 @media(max-width:750px){html[data-dp-love-war] body main :is(#dpContinueHome,#dpDiscoveryRows,#extraRails,section[id^="dp-genre-"],.dp-home-railwrap) > :is(h2,h3):not(.lw-heading),html[data-dp-love-war] body main :is(#catalogHeading,.rail-title,.rail-heading,.stream-heading){padding-inline-start:10px!important}#dpLwIntro .lw-reveal-petals i:nth-child(n+11){display:none}}
 @media(prefers-reduced-motion:reduce){html[data-dp-love-war] header :is(.dpmark,.dp-lw-emblem)::before,#dpLwIntro .lw-reveal-petals i{animation:none!important;display:none!important}html[data-dp-love-war]::view-transition-group(root),html[data-dp-love-war]::view-transition-old(root),html[data-dp-love-war]::view-transition-new(root){animation:none!important}html[data-dp-love-war] body main :is(.streamcard,.rankcard,.poster-card) img{transition:none!important}}
+
+/* Love & War v6: catalogue, title information, selection and native player chrome */
+html[data-dp-love-war][data-lw-catalogue] :is(#search,#browseTools input,#browseTools select){background:#200d15!important;border:1px solid #ab805a91!important;box-shadow:inset 0 1px 0 #e6bf7e15!important;color:#fff0d6!important}
+html[data-dp-love-war][data-lw-catalogue] :is(#search,#browseTools input)::placeholder{color:#bda58f}
+html[data-dp-love-war][data-lw-catalogue] #browseTools:not([hidden]){padding-block:12px;border-block:1px solid #ad805041;background:linear-gradient(90deg,#30121b50,transparent)}
+html[data-dp-love-war][data-lw-catalogue] :is(#browseTools button,.chips a){border-color:#b58c5a70!important;color:#f8dfb7!important;background:linear-gradient(125deg,#33121e,#210e15)!important}
+html[data-dp-love-war][data-lw-catalogue] :is(.chips a.active,.chips a[aria-current],.chips a[aria-selected=true],#browseTools button[aria-pressed=true]){background:linear-gradient(120deg,#a62a49,#6f142e)!important;border-color:#d5a76c!important;color:#ffedca!important}
+html[data-dp-love-war][data-lw-catalogue] :is(.streamcard,.rankcard,.poster-card,#catalog a){color:#f6e3cd!important;text-decoration:none}
+html[data-dp-love-war][data-lw-catalogue] :is(.streamcard,.rankcard,.poster-card) :is(span,strong){color:#f5e1c5}
+html[data-dp-love-war][data-lw-catalogue] :is(.streamcard,.rankcard,.poster-card) small{color:#c2a68b!important}
+html[data-dp-love-war][data-lw-catalogue] :is(.streamcard,.rankcard,.poster-card):focus-visible{outline:2px solid #e1b675!important;outline-offset:3px}
+html[data-dp-love-war][data-lw-detail] body{background:radial-gradient(ellipse at 80% 5%,#4c1427 0%,transparent 46%),linear-gradient(180deg,#180a10,#10080c 65%,#1b0b11)!important}
+html[data-dp-love-war][data-lw-detail] main #title{font-family:Georgia,'Times New Roman',serif!important;font-weight:600!important;letter-spacing:-.025em!important;color:#f6d8a2!important;text-shadow:0 2px 18px #120408;overflow-wrap:anywhere}
+html[data-dp-love-war][data-lw-detail] main #poster{outline:1px solid #d4aa6c9c;outline-offset:2px;box-shadow:0 12px 35px #100207aa!important}
+html[data-dp-love-war][data-lw-detail] main > small{color:#d9b47f!important;letter-spacing:.16em}
+html[data-dp-love-war][data-lw-detail] #movieFacts:not([hidden]){color:#e6c18d!important;border-block:1px solid #b58b5a35;padding-block:10px}
+html[data-dp-love-war][data-lw-detail] #desc{color:#e9d9cd!important;line-height:1.75!important}
+html[data-dp-love-war][data-lw-detail] #movieCredits{color:#ddc4ac!important}
+html[data-dp-love-war][data-lw-detail] :is(#movieExtra,#episodes) h2{font:500 24px/1.25 Georgia,'Times New Roman',serif!important;color:#efcd97!important;padding-inline-start:12px;border-inline-start:2px solid #bd8d54}
+html[data-dp-love-war][data-lw-detail] #castRail img,html[data-dp-love-war][data-lw-detail] #castRail .avatar{outline:1px solid #be935e9e;outline-offset:2px}
+html[data-dp-love-war][data-lw-detail] #castRail article{color:#f2ddbb!important}
+html[data-dp-love-war][data-lw-detail] #castRail small{color:#bda48c!important}
+html[data-dp-love-war][data-lw-detail] #movieRelated a{color:#eed8bd!important}
+html[data-dp-love-war][data-lw-detail] #movieRelated a:focus-visible{outline:2px solid #e7be80;outline-offset:2px}
+html[data-dp-love-war] :is(#episodes #season,#eplist button,.dp-ac-btn,main.shell .glass):not(:disabled):not(.primary):not(.dp-ac-primary){border-color:#b48a5a70!important;color:#f9e4c6!important;background:linear-gradient(135deg,#3a1724,#1e0d16)!important}
+html[data-dp-love-war] :is(#player #play,.dp-anime-cinema .dp-ac-primary,main.shell .glass.primary,.dp-server-dialog button.dp-primary){background:linear-gradient(125deg,#a62848,#65132b)!important;border:1px solid #d5a66e!important;color:#ffedcf!important;box-shadow:inset 0 1px 0 #eac78b38,0 6px 20px #40102544!important}
+html[data-dp-love-war] :is(#player #play,.dp-ac-btn,main.shell .glass,.dp-server-dialog button,#episodes #season,#eplist button):focus-visible{outline:2px solid #f3ce92!important;outline-offset:3px!important}
+html[data-dp-love-war] .dp-server-dialog{box-sizing:border-box!important;max-width:min(calc(100vw - 32px),425px)!important;width:100%!important;padding:24px!important;border:1px solid #c59a62!important;border-radius:14px!important;color:#f8e5c8!important;background:linear-gradient(145deg,#3e1728,#1b0b13 75%)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:inset 0 0 0 4px #ad7b4724,0 20px 70px #000b!important;max-height:calc(100dvh - 40px);overflow:auto}
+html[data-dp-love-war] .dp-server-dialog::backdrop{background:#10070cdb!important;backdrop-filter:none!important}
+html[data-dp-love-war] .dp-server-dialog h2{font:500 28px/1.15 Georgia,'Times New Roman',serif!important;color:#f5d6a0!important;margin:0 0 12px!important;padding:0 0 14px!important;border:none!important;border-bottom:1px solid #c5975b55!important}
+html[data-dp-love-war] .dp-server-dialog h2::before{content:"✦";font-size:.65em;color:#d6a969;margin-inline-end:9px;vertical-align:middle}
+html[data-dp-love-war] .dp-server-dialog p{color:#dac1ab!important}
+html[data-dp-love-war] .dp-server-dialog button{border:1px solid #a77c545e!important;border-radius:8px!important;background:#321723!important;color:#f9e7cd!important;min-height:48px;transition:border-color .16s ease,background .16s ease}
+html[data-dp-love-war] .dp-server-dialog button:not(:disabled):hover{border-color:#e2b77b!important}
+html[data-dp-love-war] .dp-server-dialog button.dp-cancel{background:transparent!important;border-color:transparent!important;color:#d8b484!important}
+html[data-dp-love-war] .dp-server-dialog button:disabled{opacity:.55!important}
+html[data-dp-love-war] .dp-server-dialog small{color:#e0c5aa!important}
+html[data-dp-love-war][data-lw-watch] body,html[data-dp-love-war] .dp-anime-cinema{background:radial-gradient(ellipse at 90% 0%,#411524,transparent 50%),#10080d!important;color:#f3ddc1!important}
+html[data-dp-love-war][data-lw-watch] body{min-height:100vh;background-repeat:no-repeat!important}
+html[data-dp-love-war] :is(.dp-anime-tools,.dp-ac-overview,main.shell .dp-loading-notice){border-color:#b78a5559!important;color:#e9d1b3!important}
+html[data-dp-love-war] :is(.dp-ac-screen,main.shell .screen){background:#000!important}
+html[data-dp-love-war]:not(:fullscreen) :is(.dp-ac-screen,main.shell .screen):not(:fullscreen):not(:has(:fullscreen)){outline:1px solid #b78a5577;outline-offset:1px;box-shadow:0 10px 35px #0008}
+html[data-dp-love-war] #player.active{background:#000!important}
+html[data-dp-love-war] #player .video-js .vjs-play-progress{background:#d7ad70!important}
+html[data-dp-love-war] #player .video-js .vjs-big-play-button{background:#8f2441!important;border:1px solid #dfb97a!important;color:#fff0ce!important}
+html[data-dp-love-war] #player .video-js .vjs-control-bar{background:linear-gradient(transparent,#15090fee)!important}
+html[data-dp-love-war] #player .close{border:1px solid #b88e5f!important;background:#23111bdb!important;color:#f7e0bd!important}
+@media(max-width:480px){html[data-dp-love-war] .dp-server-dialog{padding:19px!important}html[data-dp-love-war] .dp-server-dialog h2{font-size:24px!important}}
+@media(prefers-reduced-motion:reduce){html[data-dp-love-war] .dp-server-dialog button{transition:none!important}}
+
 </style>
 <script id="dp-love-war-script">(()=>{
 'use strict';
 const root=document.documentElement,key='dp-love-war-takeover-v3',routes=new Set(['/','/browse','/continue','/my-list','/title']);
-if(!routes.has(location.pathname)||root.hasAttribute('data-dp-love-war-mounted'))return;
+const isWatch=/^\/watch(?:\/|$)/.test(location.pathname);
+if(!(routes.has(location.pathname)||isWatch)||root.hasAttribute('data-dp-love-war-mounted'))return;
 if(/Android TV|AFTB|AFTM|AFTT|SmartTV|GoogleTV/i.test(navigator.userAgent)||new URLSearchParams(location.search).get('tv')==='1')return;
 root.setAttribute('data-dp-love-war-mounted','');
+if(isWatch){const sync=()=>{let on=true;try{on=localStorage.getItem(key)!=='off'}catch{}root.toggleAttribute('data-dp-love-war',on);root.toggleAttribute('data-lw-watch',on)};sync();window.addEventListener('storage',e=>{if(e.key===key)sync()});window.addEventListener('pageshow',sync);return;}
+root.toggleAttribute('data-lw-detail',location.pathname==='/title');root.toggleAttribute('data-lw-catalogue',location.pathname!=='/title');
 function start(){
  const header=document.querySelector('header'),main=document.querySelector('main'),anchor=header||main,appShell=!!document.querySelector('header .dpbrand, #hero');
  if(!anchor)return;
