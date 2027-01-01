@@ -114,15 +114,39 @@ sealed class Desktop : Form {
             Web.WebMessageReceived+=(_,e)=>{
                 if(!Trusted(e.Source))return;
                 string command; try{command=e.TryGetWebMessageAsString();}catch{return;}
-                if(command=="fullscreen")Toggle();
+                if(command is "edition:ishq" or "edition:jang" or "edition:off"){
+                    bool war=command=="edition:jang",active=command!="edition:off";
+                    bar.BackColor=active?(war?Color.FromArgb(19,34,45):Color.FromArgb(49,14,27)):Color.FromArgb(15,15,21);
+                    foreach(Control b in bar.Controls){
+                        b.BackColor=bar.BackColor;
+                        b.ForeColor=active?Color.FromArgb(255,222,175):b==logo?Color.FromArgb(255,73,99):Color.FromArgb(225,225,233);
+                        if(b is Button button)button.FlatAppearance.MouseOverBackColor=active?(war?Color.FromArgb(50,73,84):Color.FromArgb(90,32,48)):Color.FromArgb(35,35,46);
+                    }
+                    if(!mini)Text=active?"Dekhopur   ·   Love & War   /   "+(war?"Jang":"Ishq"):"Dekhopur";
+                }
+                else if(command.StartsWith("poster:",StringComparison.Ordinal) && PosterViewer.Actor(command[7..])!=null){
+                    var id=command[7..];
+                    // Leave the WebView2 callback before starting a modal message loop.
+                    BeginInvoke(new Action(()=>{
+                        if(IsDisposed || !Trusted(Web.Source) || !Enabled)return;
+                        using var viewer=new PosterViewer(this,id);
+                        viewer.ShowDialog(this);
+                        view.Focus();
+                    }));
+                }
+                else if(command=="fullscreen")Toggle();
                 else if(command=="couch")Mode();
                 else if(command=="mini")Mini();
                 else if(command=="back" && view.CanGoBack)view.GoBack();
             };
             Web.NavigationCompleted+=async (_,e)=>{
                 if(test){
-                    await Web.ExecuteScriptAsync(motion);
-                    var result=await Web.ExecuteScriptAsync("!!document.getElementById('dp-pc') && !!document.querySelector('#dp-pc-rail')");
+                    await Web.ExecuteScriptAsync("window.testCommands=[];document.documentElement.setAttribute('data-dp-love-war','');");
+                    await Web.ExecuteScriptAsync(motion.Replace("window.chrome?.webview?.postMessage(s)","window.testCommands.push(s)"));
+                    await Web.ExecuteScriptAsync("document.querySelectorAll('.dp-first-look').forEach(b=>b.click());document.querySelector('#dpLwBanner').dataset.side='jang'");
+                    var eventTest=await Web.ExecuteScriptAsync("(()=>{document.querySelector('.pc-replay').click();const d=document.querySelector('#pc-reveal');const ok=d.open && document.documentElement.dataset.pcEdition==='jang' && window.testCommands.join(',')==='edition:ishq,poster:ranbir,poster:alia,poster:vicky,edition:jang';d.close();document.documentElement.removeAttribute('data-dp-love-war');return ok})()");
+                    if(eventTest!="true" || PosterViewer.Actor("alia")!="Alia Bhatt" || PosterViewer.Actor("unknown")!=null)Environment.Exit(1);
+                    var result=await Web.ExecuteScriptAsync("!document.querySelector('.pc-edition-link') && !!document.getElementById('dp-pc') && !!document.querySelector('#dp-pc-rail') && document.querySelectorAll('#dpLwCast .dp-first-look').length===3 && !document.querySelector('#dpLwCast img') && !!document.querySelector('.pc-replay')");
                     if(result!="true"||!Updater.VersionTag("windows-v99.0.0",out var version)||version<=Updater.Current||Updater.VersionTag("android-v99.0.0",out var nonWindowsVersion)||!DiscordPresence.ValidId("123456789012345678")||DiscordPresence.ValidId("invalid")||Trusted("https://dekhopur.fun.example.org/")||!Trusted(Home))Environment.Exit(1);
                     Environment.Exit(0);
                 }
@@ -130,7 +154,7 @@ sealed class Desktop : Form {
                 if(couch)await Web.ExecuteScriptAsync(tv);
                 if(Trusted(Web.Source))await Web.ExecuteScriptAsync(couch?"window.__dpCouch=true;"+motion:motion);
             };
-            if(test)Web.NavigateToString("<main><div id='hero'></div><a class='streamcard'>Demo</a></main>");
+            if(test)Web.NavigateToString("<main><section id='dpLwBanner'><button class='lw-letter'>Open letter</button></section><section id='dpLwCast'><div class='lw-cast-grid'><img></div></section><div id='hero'></div><a class='streamcard'>Demo</a></main>");
             else {foreach(var c in await Web.CookieManager.GetCookiesAsync(Home)) if(c.Name=="dp_tv_layout") Web.CookieManager.DeleteCookie(c); Web.Navigate(Home);
                 try{if(File.Exists(DiscordFile))discord.Start(File.ReadAllText(DiscordFile).Trim());}catch(IOException){}
                 updateTimer.Start();
