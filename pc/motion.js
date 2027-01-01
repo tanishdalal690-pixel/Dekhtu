@@ -32,7 +32,7 @@
     html.dp-desktop .streamrail{gap:15px!important;padding-bottom:18px!important}
     html.dp-desktop :is(.streamcard,.tile,.rankcard img){border-radius:10px!important}
     html.dp-desktop .streamcard img,html.dp-desktop .tile img{border-radius:10px!important}
-    .dp-pc-card{transform:perspective(1000px) rotateX(var(--tilt-y,0deg)) rotateY(var(--tilt-x,0deg)) scale(var(--scale,1));transition:transform 200ms cubic-bezier(.2,.7,.2,1),box-shadow 200ms;transform-origin:center;isolation:isolate}
+    .dp-pc-card{transform:perspective(1000px) rotateX(var(--tilt-y,0deg)) rotateY(var(--tilt-x,0deg)) scale(var(--scale,1));transition:transform 200ms cubic-bezier(.2,.7,.2,1),box-shadow 120ms;transform-origin:center;isolation:isolate}
     .dp-pc-card:hover{--scale:1.035;box-shadow:0 11px 35px #0009;z-index:2}
     .dp-pc-card:focus-visible{outline:2px solid var(--dp-pc-accent);outline-offset:3px}
     #dp-pc-intro{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(ellipse at 50% 50%,#3b0b1c,#09090d 54%);display:grid;place-items:center;pointer-events:none}
@@ -137,7 +137,7 @@
       const timer=setTimeout(()=>scene.close(),3600);
       scene.onclose=()=>{clearTimeout(timer);scene.remove()};
       scene.querySelector('button').onclick=()=>scene.close();scene.showModal();
-      if(!reduce.matches)scene.querySelector('strong').animate([{opacity:0,letterSpacing:'.12em',transform:'scale(.7)'},{opacity:1,letterSpacing:'-.065em',transform:'scale(1)'}],{duration:1500,easing:'cubic-bezier(.16,1,.3,1)'});
+      if(!reduce.matches)scene.querySelector('strong').animate([{opacity:0,transform:'scale(.7)'},{opacity:1,transform:'scale(1)'}],{duration:1500,easing:'cubic-bezier(.16,1,.3,1)'});
     }
     if(hero?.querySelector('.lw-letter')){
       edition=document.createElement('aside');edition.className='pc-post';
@@ -186,7 +186,7 @@
   if(!couch){
     let card,frame=0,x=0,y=0;
     document.addEventListener('pointermove',e=>{
-      if(reduce.matches||e.pointerType!=='mouse')return;
+      if(reduce.matches||document.documentElement.hasAttribute('data-pc-light')||document.documentElement.hasAttribute('data-pc-trim')||e.pointerType!=='mouse')return;
       const t=e.target.closest?.('.streamcard,.tile,.poster-card');
       if(t!==card){if(card){card.style.removeProperty('--tilt-x');card.style.removeProperty('--tilt-y')}card=t;if(t)t.classList.add('dp-pc-card')}
       if(!card)return;
@@ -210,9 +210,27 @@
   document.addEventListener('loadedmetadata',refreshPip,true);refreshPip();
   // Decode a small number of nearby images without forcing full catalogue downloads.
   const warm=new IntersectionObserver(entries=>{for(const {target,isIntersecting} of entries){if(!isIntersecting)continue;target.decode?.().catch(()=>{});warm.unobserve(target)}},{rootMargin:'240px'});
-  const observeImages=()=>document.querySelectorAll('main img').forEach(img=>{if(!img.complete)warm.observe(img)});
-  observeImages();let imageTimer;
-  new MutationObserver(()=>{clearTimeout(imageTimer);imageTimer=setTimeout(()=>{observeImages();refreshPip()},160)}).observe(document.body,{childList:true,subtree:true});
+  function observeImages(node){
+    if(node.nodeType!==1)return;
+    if(node.matches('main img')&&!node.complete)warm.observe(node);
+    node.querySelectorAll('img').forEach(img=>{if(!img.complete&&img.closest('main'))warm.observe(img)});
+  }
+  observeImages(document.body);let imageTimer;
+  new MutationObserver(records=>{
+    let videoChanged=false;
+    for(const r of records){
+      for(const n of r.addedNodes)if(n.nodeType===1){
+        observeImages(n);
+        if(n.matches('video')||n.querySelector('video'))videoChanged=true;
+      }
+      for(const n of r.removedNodes)if(n.nodeType===1){
+        if(n.matches('video')||n.querySelector('video'))videoChanged=true;
+        if(n.matches('img'))warm.unobserve(n);
+        n.querySelectorAll('img').forEach(img=>warm.unobserve(img));
+      }
+    }
+    if(videoChanged){clearTimeout(imageTimer);imageTimer=setTimeout(refreshPip,160)}
+  }).observe(document.body,{childList:true,subtree:true});
   // Poll at each display frame only when using a controller. No artificial rendering cap.
   let last=0,buttons=[];
   function gamepad(time){
@@ -231,4 +249,126 @@
     requestAnimationFrame(gamepad);
   }
   if(couch){window.addEventListener('gamepadconnected',()=>requestAnimationFrame(gamepad),{once:true});if([...navigator.getGamepads()].some(Boolean))requestAnimationFrame(gamepad)}
+})();
+
+(() => {
+  'use strict';
+  if(window.__dpCouch || window.dpGraphics)return;
+  const root=document.documentElement,hero=document.querySelector('#dpLwBanner .pc-post')?.parentElement;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const style=document.createElement('style');
+  style.textContent=`
+    #dpLwBanner .pc-landscape,#pc-reveal .pc-landscape{position:absolute;inset:0;overflow:hidden;pointer-events:none;isolation:isolate;z-index:0;contain:strict}
+    #dpLwBanner .lw-copy,#pc-reveal>:not(.pc-landscape){position:relative;z-index:2}
+    .pc-landscape>svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .6s;opacity:0}
+    [data-pc-edition=ishq] .pc-landscape .pc-rose,[data-pc-edition=jang] .pc-landscape .pc-steel{opacity:1}
+    .pc-landscape:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0d0811e6,#0d061236 50%,#13091844),linear-gradient(0deg,#0c0814aa,transparent 35%,#100c1836)}
+    #pc-reveal .pc-landscape:after{background:radial-gradient(ellipse,#090611b8,#08060e44)}
+    #dpLwBanner .pc-post p,#dpLwBanner .pc-post small{text-shadow:0 1px 5px #000,0 0 18px #000}
+    #dpLwBanner .lw-particles,#dpLwBanner .lw-aura{display:none!important}
+    .pc-landscape .pc-drift{position:absolute;top:-10%;width:14px;height:10px;border-radius:90% 0 85% 10%;background:linear-gradient(155deg,#ffceaa,#e65566 62%,#a6274c);animation:pc-fall var(--period) linear infinite var(--delay);opacity:0}
+    [data-pc-edition=jang] .pc-landscape .pc-drift{top:auto;bottom:-8%;background:#ffcc75;border-radius:100%;width:3px;height:7px;box-shadow:0 0 8px #ff7223;animation-name:pc-rise}
+    @keyframes pc-fall{0%{transform:translate3d(0,0,0) rotate(0)}22%{opacity:.76}50%{transform:translate3d(48px,34vh,0) rotate(200deg) rotateX(60deg)}90%{opacity:.25}100%{transform:translate3d(-40px,115vh,0) rotate(520deg);opacity:0}}
+    @keyframes pc-rise{0%{transform:translate3d(0,0,0)}12%{opacity:1}75%{opacity:.55}100%{transform:translate3d(130px,-110vh,0) rotate(35deg);opacity:0}}
+    #dpLwBanner .pc-landscape .pc-travel,#pc-reveal .pc-landscape .pc-travel{position:absolute;inset:auto auto 12% 0;width:240px;height:28px;animation:pc-cross 34s linear -12s infinite}
+    @keyframes pc-cross{from{transform:translate3d(-250px,0,0)}to{transform:translate3d(105vw,0,0)}}
+    [data-pc-edition=jang] .pc-landscape .pc-travel{display:none}
+    .pc-landscape.paused *{animation-play-state:paused!important}
+    html[data-pc-light] .pc-landscape :is(.pc-drift,.pc-travel),html[data-pc-trim] .pc-landscape .pc-extra{display:none}
+    html[data-pc-light] .pc-landscape>svg{transition:none}
+    html[data-pc-light] .dp-pc-card,html[data-pc-trim] .dp-pc-card{transform:none!important;transition:none}
+    #pc-fps{position:fixed;top:10px;right:14px;pointer-events:none;z-index:2147483647;font:600 13px/1.4 Consolas,monospace;background:#070812e6;color:#abffcf;padding:5px 10px;border-radius:7px}
+    @media(max-width:949px){#dpLwBanner .pc-landscape:after{background:#0e0711a6}}
+  `;
+  document.head.append(style);
+  // Original vector panoramas. Each scene is rasterized by the compositor at the current window size.
+  function panorama(war,prefix){
+    const id=prefix+(war?'j':'i');
+    const colors=war?['#091831','#3a596b','#dd8d57','#252533','#0a1522']:['#380f35','#a9435d','#ffb472','#61243d','#240e21'];
+    let stars='',trees='',lights='';
+    for(let i=1;i<=64;i++){
+      stars+='<circle cx="'+(i*457%1600)+'" cy="'+(i*i*31%270)+'" r="'+(i%3*.48+.5)+'"/>';
+      trees+='<path transform="translate('+i*26+' 504) scale('+(0.45+(i*17%13)/12)+')" d="M0 0l12-48 12 48h-7l11 24h-32L7 0Z"/>';
+      lights+='<rect x="'+(i*251%1600)+'" y="'+(420+i*97%77)+'" width="'+(i%4+1)+'" height="2"/>';
+    }
+    return `<svg class="${war?'pc-steel':'pc-rose'}" viewBox="0 0 1600 600" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="${id}s" x2="0" y2="1"><stop stop-color="${colors[0]}"/><stop offset=".41" stop-color="${colors[1]}"/><stop offset=".64" stop-color="${colors[2]}"/><stop offset="1" stop-color="${colors[4]}"/></linearGradient>
+    <radialGradient id="${id}h"><stop stop-color="#fff5cf"/><stop offset=".22" stop-color="#ffce89" stop-opacity=".55"/><stop offset="1" stop-color="#ffac78" stop-opacity="0"/></radialGradient></defs>
+    <rect width="1600" height="600" fill="url(#${id}s)"/><g fill="#fff5de" opacity=".64">${stars}</g>
+    <circle cx="868" cy="278" r="315" fill="url(#${id}h)"/><circle cx="868" cy="278" r="61" fill="#ffe8bb"/>
+    <path fill="#ffdec2" opacity=".25" d="M0 209L890 226 350 238H0ZM1600 139L970 163 1600 155ZM630 290L1300 252 1070 282Z"/>
+    <path fill="${colors[3]}" opacity=".62" d="M0 300L311 179 519 307 614 263 733 319 829 306 938 338 1100 262 1260 314 1450 154 1600 218V420H0Z"/>
+    <path fill="${colors[4]}" opacity=".7" d="M0 318L239 260 582 360 784 348 999 380 1280 303 1374 333 1600 223V424H0Z"/>
+    <path fill="${colors[3]}" d="M0 390Q416 350 840 409T1600 338V600H0Z"/>
+    <g fill="#ffcd78">${lights}</g>
+    ${war?'<g fill="#ffd6a3" opacity=".26"><path d="M1090 460L750 35 663 45Z M1260 460L1480 10 1580 10Z M545 455L760 112 678 103Z"/></g><path fill="#101c2c" d="M728 147l35-5 27-26 9 1-13 24 32-2 11-10h5l-4 15 4 15h-5l-11-10-32-2 13 24-9 1-27-26Z"/>':'<path stroke="#29122a" stroke-width="3" fill="none" d="M711 188q11-6 20 3 6-12 21-10M770 150q9-4 15 2 8-9 15-7M992 222q10-6 17 2 6-9 16-7"/>'}
+    <g fill="${colors[4]}">${trees}<path d="M0 506H1600V600H0Z"/></g></svg>`;
+  }
+  function landscape(prefix){
+    const layer=document.createElement('div');layer.className='pc-landscape';layer.setAttribute('aria-hidden','true');
+    layer.innerHTML=panorama(false,prefix)+panorama(true,prefix)+`<svg class="pc-travel" style="opacity:1" viewBox="0 0 240 28"><defs><pattern id="${prefix}cars" width="52" height="24" patternUnits="userSpaceOnUse"><rect width="51" height="24" rx="4" fill="#190f1a"/><path d="M6 10h40" stroke="#ffc66f" stroke-width="7" stroke-dasharray="6 4"/></pattern></defs><rect width="208" height="24" fill="url(#${prefix}cars)"/><path d="M208 24V2h12v10h12V7h4v17Z" fill="#150c16"/><circle cx="236" cy="17" r="2" fill="#ffffc9"/></svg>`;
+    for(let i=0;i<22;i++){
+      const dot=document.createElement('i');dot.className='pc-drift'+(i>=7?' pc-extra':'');
+      dot.style.cssText='left:'+(i*37%100)+'%;--period:'+(9+i%8)+'s;--delay:-'+(i*2.47%13)+'s';
+      layer.append(dot);
+    }
+    return layer;
+  }
+  const layer=hero?landscape('pcHome'):null;
+  if(layer)hero.prepend(layer);
+  let visible=false,frame=0,start=null,count=0,slow=0,fast=0,trim=false;
+  const meter=document.createElement('div');meter.id='pc-fps';meter.textContent='UI · — FPS';meter.setAttribute('aria-hidden','true');
+  let mode='auto',show=false;
+  try{mode=localStorage.getItem('pc-effects')==='light'?'light':'auto';show=localStorage.getItem('pc-meter')==='1'}catch{}
+  function sample(t){
+    if(start===null)start=t;
+    else count++;
+    if(t-start>=1000){
+      const fps=Math.round(count*1000/(t-start));
+      if(show)meter.textContent='UI · '+fps+' FPS';
+      slow=fps<108?slow+1:0;fast=fps>=117?fast+1:0;
+      if(slow>=2&&!trim){trim=true;root.setAttribute('data-pc-trim','')}
+      if(fast>=8&&trim){trim=false;root.removeAttribute('data-pc-trim')}
+      start=t;count=0;
+    }
+    frame=requestAnimationFrame(sample);
+  }
+  function refresh(){
+    const light=mode==='light'||reduce.matches;
+    root.toggleAttribute('data-pc-light',light);
+    const active=visible&&!document.hidden&&root.hasAttribute('data-pc-edition')&&!document.querySelector('dialog[open]');
+    layer?.classList.toggle('paused',!active||light);
+    if(show&&!meter.isConnected)document.body.append(meter);
+    if(!show)meter.remove();
+    const running=!document.hidden&&(show||(active&&!light));
+    if(running&&!frame){start=null;count=slow=fast=0;frame=requestAnimationFrame(sample)}
+    if(!running&&frame){cancelAnimationFrame(frame);frame=0}
+  }
+  window.dpGraphics=action=>{
+    if(action==='meter')show=!show;
+    if(action==='effects')mode=mode==='auto'?'light':'auto';
+    if(action)try{localStorage.setItem('pc-effects',mode);localStorage.setItem('pc-meter',show?'1':'0')}catch{}
+    refresh();return mode+(show?'+fps':'');
+  };
+  if(hero){
+    new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()}).observe(hero);
+    new MutationObserver(refresh).observe(root,{attributes:true,attributeFilter:['data-pc-edition']});
+    const dialogs=new MutationObserver(refresh);
+    const track=d=>{
+      if(d.id==='pc-reveal'&&!d.querySelector('.pc-landscape'))d.prepend(landscape('pcReplay'));
+      dialogs.observe(d,{attributes:true,attributeFilter:['open']});
+    };
+    document.querySelectorAll('dialog').forEach(track);
+    new MutationObserver(records=>{
+      let changed=false;
+      for(const r of records){
+        for(const n of r.addedNodes)if(n.nodeName==='DIALOG'){track(n);changed=true}
+        for(const n of r.removedNodes)if(n.nodeName==='DIALOG')changed=true;
+      }
+      if(changed)refresh();
+    }).observe(document.body,{childList:true});
+  }
+  document.addEventListener('visibilitychange',refresh);
+  reduce.addEventListener('change',refresh);
+  refresh();
 })();

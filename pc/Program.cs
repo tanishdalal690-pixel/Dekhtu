@@ -90,7 +90,17 @@ sealed class Desktop : Form {
         FormClosed+=(_,_)=>{updateTimer.Stop();discord.Dispose();};
         updateTimer.Tick+=async (_,_)=>await updater.Check(this);
         Controls.Add(view);Controls.Add(bar);
-        Add("Settings",90,()=>{var menu=new ContextMenuStrip();menu.Items.Add("Check for updates",null,async (_,_)=>await updater.Check(this,true));menu.Items.Add("Discord presence",null,(_,_)=>DiscordSettings());menu.Items.Add("Mini window   F9",null,(_,_)=>Mini());menu.Closed+=(_,_)=>menu.Dispose();menu.Show(bar,new Point(Math.Max(0,bar.Width-220),bar.Height));});
+        Add("Settings",90,()=>{var menu=new ContextMenuStrip();menu.Items.Add("Check for updates",null,async (_,_)=>await updater.Check(this,true));if(!couch && Web!=null && Trusted(Web.Source)){
+            menu.Items.Add("Toggle UI FPS counter",null,async (_,_)=>{
+                if(Trusted(Web.Source))await Web.ExecuteScriptAsync("window.dpGraphics?.('meter')");
+            });
+            menu.Items.Add("Switch effects (Auto / Light)",null,async (_,_)=>{
+                if(!Trusted(Web.Source))return;
+                var graphics=await Web.ExecuteScriptAsync("window.dpGraphics?.('effects')");
+                if(graphics!="null")MessageBox.Show(this,graphics.Contains("light")?"Light effects enabled.":"Adaptive effects enabled. Target: 120 FPS on supported displays.","Dekhopur graphics");
+            });
+        }
+        menu.Items.Add("Discord presence",null,(_,_)=>DiscordSettings());menu.Items.Add("Mini window   F9",null,(_,_)=>Mini());menu.Closed+=(_,_)=>menu.Dispose();menu.Show(bar,new Point(Math.Max(0,bar.Width-220),bar.Height));});
         Add("Mini   F9",82,Mini);
         Add("Fullscreen  F11",126,Toggle);
         Add("Couch  F8",105,Mode);
@@ -144,6 +154,8 @@ sealed class Desktop : Form {
                     await Web.ExecuteScriptAsync("window.testCommands=[];document.documentElement.setAttribute('data-dp-love-war','');");
                     await Web.ExecuteScriptAsync(motion.Replace("window.chrome?.webview?.postMessage(s)","window.testCommands.push(s)"));
                     await Web.ExecuteScriptAsync("document.querySelectorAll('.dp-first-look').forEach(b=>b.click());document.querySelector('#dpLwBanner').dataset.side='jang'");
+                    var graphicsTest=await Web.ExecuteScriptAsync("(()=>{const g=window.dpGraphics;const layers=document.querySelectorAll('#dpLwBanner .pc-landscape > svg');return layers.length===3 && g('meter')==='auto+fps' && !!document.getElementById('pc-fps') && g('meter')==='auto' && g('effects')==='light' && g('effects')==='auto'})()");
+                    if(graphicsTest!="true")Environment.Exit(1);
                     var eventTest=await Web.ExecuteScriptAsync("(()=>{document.querySelector('.pc-replay').click();const d=document.querySelector('#pc-reveal');const ok=d.open && document.documentElement.dataset.pcEdition==='jang' && window.testCommands.join(',')==='edition:ishq,poster:ranbir,poster:alia,poster:vicky,edition:jang';d.close();document.documentElement.removeAttribute('data-dp-love-war');return ok})()");
                     if(eventTest!="true" || PosterViewer.Actor("alia")!="Alia Bhatt" || PosterViewer.Actor("unknown")!=null)Environment.Exit(1);
                     var result=await Web.ExecuteScriptAsync("!document.querySelector('.pc-edition-link') && !!document.getElementById('dp-pc') && !!document.querySelector('#dp-pc-rail') && document.querySelectorAll('#dpLwCast .dp-first-look').length===3 && !document.querySelector('#dpLwCast img') && !!document.querySelector('.pc-replay')");
