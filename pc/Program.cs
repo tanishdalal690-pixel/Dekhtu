@@ -10,7 +10,7 @@ namespace Dekhopur;
 sealed class Desktop : Form {
     const string Home="https://dekhopur.fun/";
     readonly WebView2 view=new WebView2 { Dock=DockStyle.Fill, DefaultBackgroundColor=Color.FromArgb(10,10,13) };
-    readonly Panel bar=new Panel {Dock=DockStyle.Top,Height=55,BackColor=Color.FromArgb(15,15,21)};
+    readonly Panel bar=new Panel {Dock=DockStyle.Top,Height=41,BackColor=Color.FromArgb(15,15,21)};
     bool couch, full, mini, videoFullscreen;
     Rectangle previousBounds;
     Size previousMinimum;
@@ -75,7 +75,7 @@ sealed class Desktop : Form {
         view.Focus();
     }
     Button Add(string caption,int width,Action click){
-        var b=new Button{Text=caption,Dock=DockStyle.Left,Width=width,FlatStyle=FlatStyle.Flat,ForeColor=Color.FromArgb(225,225,233),Font=new Font("Segoe UI Semibold",9.5f),Cursor=Cursors.Hand,BackColor=Color.FromArgb(15,15,21)};
+        var b=new Button{Text=caption,Dock=DockStyle.Left,Width=width,FlatStyle=FlatStyle.Flat,ForeColor=Color.FromArgb(225,225,233),Font=new Font("Segoe UI Semibold",9f),Cursor=Cursors.Hand,BackColor=Color.FromArgb(15,15,21)};
         b.FlatAppearance.BorderSize=0;
         b.FlatAppearance.MouseOverBackColor=Color.FromArgb(35,35,46);b.FlatAppearance.MouseDownBackColor=Color.FromArgb(68,23,38);
         b.Click+=(_,_)=>{click();view.Focus();};
@@ -105,10 +105,10 @@ sealed class Desktop : Form {
         Add("Fullscreen  F11",126,Toggle);
         Add("Couch  F8",105,Mode);
         Add("Reload",75,()=>Web?.Reload());
-        Add("Forward",75,()=>{if(view.CanGoForward)view.GoForward();});
+        Add("Forward",69,()=>{if(view.CanGoForward)view.GoForward();});
         Add("Back",65,()=>{if(view.CanGoBack)view.GoBack();});
-        var logo=Add("▸  DEKHOPUR",164,()=>Web?.Navigate(Home));
-        logo.ForeColor=Color.FromArgb(255,73,99);logo.Font=new Font("Segoe UI",13,FontStyle.Bold);logo.FlatAppearance.MouseOverBackColor=Color.FromArgb(56,19,33);
+        var logo=Add("DEKHOPUR",138,()=>Web?.Navigate(Home));
+        logo.ForeColor=Color.FromArgb(255,73,99);logo.Font=new Font("Segoe UI",11,FontStyle.Bold);logo.FlatAppearance.MouseOverBackColor=Color.FromArgb(56,19,33);
         Shown+=async (_,_)=>{
           try {
             var path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Dekhopur","Browser");

@@ -45,6 +45,56 @@
     @media(prefers-reduced-motion:reduce){.dp-pc-panel{animation:none}.dp-pc-card{transform:none!important;transition:none}.dp-pc-card:hover{box-shadow:none}#dp-pc-rail a{transition:none}}
   `;
   document.head.append(css);
+  if(!couch&&!document.getElementById('dp-desktop-15'))css.textContent+=`@media(min-width:801px) and (pointer:fine){
+html:not(.dp-tv):not(.dp-tv-v2) body main:has(#hero,#catalog,#extraRails){
+ --inset-pc:clamp(20px,2.6vw,56px);--card-pc:clamp(122px,10.4vw,178px);
+ padding-inline:var(--inset-pc)!important;max-width:none!important;box-sizing:border-box
+}
+html:not(.dp-tv):not(.dp-tv-v2) body main #hero{
+ box-sizing:border-box;width:calc(100% + 2 * var(--inset-pc))!important;max-width:none!important;
+ margin-inline:calc(-1 * var(--inset-pc))!important;min-height:0!important;height:clamp(284px,42vh,456px)!important;
+ padding:56px var(--inset-pc) 24px!important;aspect-ratio:auto!important;border-radius:0!important
+}
+html:not(.dp-tv):not(.dp-tv-v2) body main #hero #featured{font-size:clamp(29px,2.7vw,48px)!important;line-height:1.07!important;max-width:75%;text-wrap:balance}
+html:not(.dp-tv):not(.dp-tv-v2) body main #hero :is(#featuredDesc,#dpHeroSynopsis){font-size:14px!important;line-height:1.4!important;max-width:min(580px,70%);-webkit-line-clamp:2}
+html:not(.dp-tv):not(.dp-tv-v2) body main #hero #heroPlay{padding:10px 19px!important;font-size:14px!important;border-radius:8px!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpHomeChips{gap:7px!important;margin-top:4px!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpHomeChips a{font-size:12px!important;padding:7px 13px!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main :is(#extraRails,#dpContinueHome,.railhead) h3{font-size:clamp(17px,1.35vw,23px)!important;line-height:1.25!important;margin:18px 0 9px!important;letter-spacing:-.025em}
+html:not(.dp-tv):not(.dp-tv-v2) body main :is(#extraRails,#dpContinueHome) .streamrail{gap:12px!important;padding-bottom:8px!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main :is(#extraRails,#dpContinueHome) .streamrail .streamcard{flex:0 0 var(--card-pc)!important;width:var(--card-pc)!important;min-width:0!important;font-size:13px!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main #catalog{grid-template-columns:repeat(auto-fill,minmax(var(--card-pc,145px),1fr))!important;gap:16px 12px!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main :is(.streamcard,.tile) img{border-radius:8px!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main :is(.streamcard,.tile):is(:hover,:focus-visible) img{outline:2px solid #edcf99;outline-offset:-2px}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner:not([hidden]){min-height:clamp(295px,41vh,435px)!important;box-sizing:border-box}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .lw-copy{padding:24px clamp(24px,3.6vw,68px)!important;box-sizing:border-box}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .lw-heading{font-size:clamp(48px,5vw,86px)!important;line-height:.94!important;margin:10px 0!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .lw-particle:nth-child(n+9){display:none!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwCast{padding-block:14px!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwCast .lw-cast-grid button{min-height:54px!important;padding:9px!important;font-size:clamp(15px,1.15vw,21px)!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .pc-post{gap:9px;padding:16px}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .pc-envelope{width:min(62%,230px)}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .pc-post p{margin:0;max-width:34ch;font:13px/1.45 system-ui}
+html.dp-desktop body main #dpLwBanner{width:100%!important;margin-inline:0!important}
+html.dp-desktop body .dock{display:none!important}
+html.dp-desktop:not(.dp-tv):not(.dp-tv-v2) body main:has(#hero,#catalog,#extraRails){--card-pc:clamp(116px,9.8vw,172px)}
+html.dp-desktop body header{max-width:none!important;padding-inline:2.6vw!important}
+html.dp-desktop body #dp-pc-rail{box-sizing:border-box;padding-block:16px;gap:3px;background:linear-gradient(165deg,#241921,#101015 45%)!important}
+html.dp-desktop body #dp-pc-rail a{box-sizing:border-box;height:41px;font-size:13px;gap:11px;border-radius:8px}
+html.dp-desktop body #dp-pc-rail a[aria-current]{background:#ffffff14;color:#ffe1b4}
+html.dp-desktop body #dp-pc-rail a[aria-current]:before{background:#edbd86}
+html.dp-desktop body #dp-pc-rail .dp-pc-brand{padding-bottom:15px;margin-bottom:8px}
+html.dp-desktop body .dp-pc-panel{animation:none}
+html.dp-desktop body #dpLwBanner .lw-particle{display:none!important}
+
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .lw-heading br{display:none}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .lw-heading span{margin-right:.2em}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .lw-line{margin:10px 0!important}
+html:not(.dp-tv):not(.dp-tv-v2) body main #dpLwBanner .lw-count{margin-block:8px!important}
+html.dp-desktop body #dp-pc-rail a svg{display:block;margin:auto}
+@media(min-width:1121px){html.dp-desktop{--dp-pc-rail-w:166px}}
+}
+`;
   const send=s=>window.chrome?.webview?.postMessage(s);
   window.addEventListener('keydown',e=>{
     if(e.repeat)return;
@@ -85,9 +135,19 @@
     nav.id='dp-pc-rail';nav.setAttribute('aria-label','Desktop navigation');
     const brand=document.createElement('div');brand.className='dp-pc-brand';brand.innerHTML='<span class="dp-pc-brand-mark">D</span><span>Dekhopur</span>';nav.append(brand);
     const entries=[['⌂','Home','/'],['▦','Browse','/browse'],['◇','Anime','/browse?category=anime'],['⌕','Search','/browse#search'],['◷','Continue','/continue'],['＋','My list','/my-list'],['✦','Events','https://dekhopur.com/event'],['●','Profiles','/profiles']];
-    for(const [icon,title,href] of entries){
-      const a=document.createElement('a'),i=document.createElement('span'),label=document.createElement('span');i.textContent=icon;label.textContent=title;a.href=href;a.append(i,label);a.setAttribute('aria-label',title);a.title=title;
-      const dest=new URL(href,location.origin==='null'?'https://dekhopur.fun':location.origin);if(dest.pathname===location.pathname&&dest.search===location.search&&!dest.hash)a.setAttribute('aria-current','page');
+    const paths=[
+      'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+      'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+      'M12 2 2 12l10 10 10-10ZM10 9l5 3-5 3Z',
+      'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6',
+      'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM10 8l6 4-6 4Z',
+      'M5 3h14v18l-7-5-7 5Z',
+      'M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4ZM15 6v12',
+      'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0'
+    ];
+    for(const [index,[,title,href]] of entries.entries()){
+      const a=document.createElement('a'),i=document.createElement('span'),label=document.createElement('span');i.innerHTML='<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[index]+'"/></svg>';label.textContent=title;a.href=href;a.append(i,label);a.setAttribute('aria-label',title);a.title=title;
+      const dest=new URL(href,location.origin==='null'?'https://dekhopur.fun':location.origin);if(dest.pathname===location.pathname&&dest.search===location.search&&dest.hash===location.hash)a.setAttribute('aria-current','page');
       if(title==='Profiles')a.classList.add('dp-pc-bottom');nav.append(a);
     }
     document.body.append(nav);
@@ -173,29 +233,6 @@
     if(hero)watch.observe(hero,{attributes:true,attributeFilter:['data-side']});
     window.addEventListener('pageshow',syncEdition);syncEdition();
   }
-  let showIntro=false;try{showIntro=!sessionStorage.getItem('dpPCIntro');sessionStorage.setItem('dpPCIntro','1')}catch{}
-  if(!couch&&!reduce.matches&&showIntro&&!document.documentElement.hasAttribute("data-dp-love-war")){
-    const intro=document.createElement('div');
-    intro.id='dp-pc-intro';intro.setAttribute('aria-hidden','true');intro.innerHTML='<strong>Dekho<em>pur</em></strong>';
-    document.body.append(intro);
-    intro.querySelector('strong').animate([{opacity:0,transform:'scale(.82)'},{opacity:1,transform:'scale(1.03)'},{opacity:1,transform:'scale(1)'}],{duration:850,fill:'both'});
-    for(let i=0;i<20;i++){const dot=document.createElement('i');intro.append(dot);const angle=Math.PI*2*i/20,dist=100+Math.random()*460;
-      dot.animate([{transform:'translate(0,0)',opacity:0},{opacity:.9,offset:.25},{transform:'translate('+Math.cos(angle)*dist+'px,'+Math.sin(angle)*dist+'px)',opacity:0}],{duration:1150,fill:'both'});}
-    setTimeout(()=>{const a=intro.animate([{opacity:1},{opacity:0}],{duration:260,fill:'forwards'});a.onfinish=()=>intro.remove();},930);
-  }
-  if(!couch){
-    let card,frame=0,x=0,y=0;
-    document.addEventListener('pointermove',e=>{
-      if(reduce.matches||document.documentElement.hasAttribute('data-pc-light')||document.documentElement.hasAttribute('data-pc-trim')||e.pointerType!=='mouse')return;
-      const t=e.target.closest?.('.streamcard,.tile,.poster-card');
-      if(t!==card){if(card){card.style.removeProperty('--tilt-x');card.style.removeProperty('--tilt-y')}card=t;if(t)t.classList.add('dp-pc-card')}
-      if(!card)return;
-      x=e.clientX;y=e.clientY;
-      if(frame)return;
-      frame=requestAnimationFrame(()=>{frame=0;if(!card)return;const b=card.getBoundingClientRect();card.style.setProperty('--tilt-x',((x-b.left)/b.width-.5)*9+'deg');card.style.setProperty('--tilt-y',(.5-(y-b.top)/b.height)*7+'deg')});
-    },{passive:true});
-    document.addEventListener('pointerout',e=>{if(card&&!card.contains(e.relatedTarget)){card.style.removeProperty('--tilt-x');card.style.removeProperty('--tilt-y');card=null}},{passive:true});
-  }
   // Native video PiP when the current document exposes an HTML video; fallback to the desktop mini window.
   let pipButton;
   function refreshPip(){
@@ -208,28 +245,14 @@
     document.body.append(pipButton);
   }
   document.addEventListener('loadedmetadata',refreshPip,true);refreshPip();
-  // Decode a small number of nearby images without forcing full catalogue downloads.
-  const warm=new IntersectionObserver(entries=>{for(const {target,isIntersecting} of entries){if(!isIntersecting)continue;target.decode?.().catch(()=>{});warm.unobserve(target)}},{rootMargin:'240px'});
-  function observeImages(node){
-    if(node.nodeType!==1)return;
-    if(node.matches('main img')&&!node.complete)warm.observe(node);
-    node.querySelectorAll('img').forEach(img=>{if(!img.complete&&img.closest('main'))warm.observe(img)});
-  }
-  observeImages(document.body);let imageTimer;
+  // Let WebView2 handle native lazy loading. Only track changes relevant to PiP.
+  let pipTimer;
   new MutationObserver(records=>{
-    let videoChanged=false;
-    for(const r of records){
-      for(const n of r.addedNodes)if(n.nodeType===1){
-        observeImages(n);
-        if(n.matches('video')||n.querySelector('video'))videoChanged=true;
-      }
-      for(const n of r.removedNodes)if(n.nodeType===1){
-        if(n.matches('video')||n.querySelector('video'))videoChanged=true;
-        if(n.matches('img'))warm.unobserve(n);
-        n.querySelectorAll('img').forEach(img=>warm.unobserve(img));
+    for(const record of records)for(const list of [record.addedNodes,record.removedNodes]){
+      for(const node of list)if(node.nodeName==='VIDEO'||(node.childElementCount && node.querySelector('video'))){
+        clearTimeout(pipTimer);pipTimer=setTimeout(refreshPip,120);return;
       }
     }
-    if(videoChanged){clearTimeout(imageTimer);imageTimer=setTimeout(refreshPip,160)}
   }).observe(document.body,{childList:true,subtree:true});
   // Poll at each display frame only when using a controller. No artificial rendering cap.
   let last=0,buttons=[];
@@ -307,8 +330,8 @@
   function landscape(prefix){
     const layer=document.createElement('div');layer.className='pc-landscape';layer.setAttribute('aria-hidden','true');
     layer.innerHTML=panorama(false,prefix)+panorama(true,prefix)+`<svg class="pc-travel" style="opacity:1" viewBox="0 0 240 28"><defs><pattern id="${prefix}cars" width="52" height="24" patternUnits="userSpaceOnUse"><rect width="51" height="24" rx="4" fill="#190f1a"/><path d="M6 10h40" stroke="#ffc66f" stroke-width="7" stroke-dasharray="6 4"/></pattern></defs><rect width="208" height="24" fill="url(#${prefix}cars)"/><path d="M208 24V2h12v10h12V7h4v17Z" fill="#150c16"/><circle cx="236" cy="17" r="2" fill="#ffffc9"/></svg>`;
-    for(let i=0;i<22;i++){
-      const dot=document.createElement('i');dot.className='pc-drift'+(i>=7?' pc-extra':'');
+    for(let i=0;i<10;i++){
+      const dot=document.createElement('i');dot.className='pc-drift'+(i>=4?' pc-extra':'');
       dot.style.cssText='left:'+(i*37%100)+'%;--period:'+(9+i%8)+'s;--delay:-'+(i*2.47%13)+'s';
       layer.append(dot);
     }
@@ -334,13 +357,14 @@
     frame=requestAnimationFrame(sample);
   }
   function refresh(){
+    if(!show){trim=true;root.setAttribute('data-pc-trim','')}
     const light=mode==='light'||reduce.matches;
     root.toggleAttribute('data-pc-light',light);
     const active=visible&&!document.hidden&&root.hasAttribute('data-pc-edition')&&!document.querySelector('dialog[open]');
     layer?.classList.toggle('paused',!active||light);
     if(show&&!meter.isConnected)document.body.append(meter);
     if(!show)meter.remove();
-    const running=!document.hidden&&(show||(active&&!light));
+    const running=!document.hidden&&show;
     if(running&&!frame){start=null;count=slow=fast=0;frame=requestAnimationFrame(sample)}
     if(!running&&frame){cancelAnimationFrame(frame);frame=0}
   }

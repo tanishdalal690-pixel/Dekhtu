@@ -1,7 +1,7 @@
 [Setup]
 AppId=Dekhopur.PC
 AppName=Dekhopur
-AppVersion=1.4.0
+AppVersion=1.5.0
 DefaultDirName={localappdata}\Programs\Dekhopur
 PrivilegesRequired=lowest
 CloseApplications=yes
