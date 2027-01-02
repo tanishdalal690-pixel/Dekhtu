@@ -1,0 +1,44 @@
+name: Dekhopur Music Android
+on:
+  push:
+    branches: [dekhopur-music-android-20270102]
+    paths: ['music/**', '.github/workflows/dekhopur-music.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: EchoMusicApp/Echo-Music
+          ref: 7bb28768464dbbc8c1f17d66ffc2b8153074f8da
+          path: android-src
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Dekhopur source
+        working-directory: android-src
+        run: |
+          set -eo pipefail
+          base64 -d ../music/dekhopur.patch.gz.b64 | gzip -dc | git apply -
+          rm app/src/main/res/raw/launch_intro.mp4 app/google-services.json
+          ls "$ANDROID_HOME/platforms"
+          test -d "$ANDROID_HOME/platforms/android-37.0" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' </dev/null
+      - name: Build universal Android APK for offline signing
+        working-directory: android-src
+        run: |
+          ./gradlew :app:assembleUniversalFossRelease --no-daemon --max-workers=3
+          cp app/build/outputs/apk/universalFoss/release/*.apk ../Dekhopur-Music-build.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: music-android-for-signing
+          path: Dekhopur-Music-build.apk
+          retention-days: 2
+          if-no-files-found: error
