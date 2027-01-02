@@ -34,8 +34,10 @@ jobs:
       - name: Build universal Android APK for offline signing
         working-directory: android-src
         run: |
+          sed -i '/^      signingConfig =$/,/^        }$/c\      signingConfig = null' app/build.gradle.kts
+          grep -q 'signingConfig = null' app/build.gradle.kts
           ./gradlew :app:assembleUniversalFossRelease --no-daemon --max-workers=3
-          cp app/build/outputs/apk/universalFoss/release/*.apk ../Dekhopur-Music-build.apk
+          cp "$(find app/build/outputs/apk -name '*release*.apk' -type f -print -quit)" ../Dekhopur-Music-build.apk
       - uses: actions/upload-artifact@v4
         with:
           name: music-android-for-signing
